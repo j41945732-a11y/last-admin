@@ -211,6 +211,26 @@
   .hist .hmeta{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.55; word-break:break-all}
   .hist .hmeta b{color:#d5d5dd; font-weight:700}
   .empty{font-size:12.5px; color:var(--muted2); margin:8px 0 0; line-height:1.6}
+  /* ==== 2026-12-02e: 🗓️ 시작 예정 일시 · 👀 방문 횟수 ==== */
+  .heroSched{margin-top:11px; padding:10px 13px; border-radius:11px; background:rgba(255,45,63,.10); border:1px solid rgba(255,45,63,.38); font-size:14px; font-weight:800; color:#fff; word-break:keep-all}
+  .heroSched .k{font-size:10px; letter-spacing:.14em; font-weight:800; color:#ff8b96; display:block; margin-bottom:3px}
+  .heroVisit{margin-top:9px; font-size:12.5px; color:var(--muted)}
+  .heroVisit b{color:#fff; font-weight:800; font-variant-numeric:tabular-nums}
+  .pill.visit{color:#c9dcff; border-color:rgba(86,156,255,.42); background:rgba(86,156,255,.12); font-variant-numeric:tabular-nums}
+  .pill.visit.none{color:var(--muted2); border-color:var(--line2); background:transparent}
+  .pill.run{color:#ffb3ba; border-color:rgba(255,45,63,.4); background:rgba(255,45,63,.08)}
+  .schedbox{margin-top:12px; padding:12px 14px; border-radius:12px; background:rgba(255,45,63,.07); border:1px solid rgba(255,45,63,.36)}
+  .schedbox .sk{font-size:10px; letter-spacing:.16em; font-weight:800; color:#ff8b96; margin-bottom:4px}
+  .schedbox .sv{font-size:16px; font-weight:800; color:#fff; line-height:1.45; word-break:keep-all}
+  .schedbox .sm{font-size:11.5px; color:var(--muted2); margin-top:5px}
+  .schedrow{display:flex; gap:8px; margin-top:10px}
+  .schedrow .btn{flex:1 1 0; min-height:46px}
+  .dtinput{width:100%; min-height:52px; padding:0 13px; border-radius:12px; border:1px solid var(--line2); background:#0c0c0f; color:var(--fg); font-size:16px; font-family:inherit; color-scheme:dark}
+  .dtinput:focus{outline:none; border-color:var(--red)}
+  html[data-theme="christmas"] .schedbox{background:rgba(62,207,142,.08); border-color:rgba(62,207,142,.38)}
+  html[data-theme="christmas"] .schedbox .sk{color:#9fe8bd}
+  html[data-theme="neon"] .schedbox{background:rgba(0,229,255,.07); border-color:rgba(0,229,255,.4)}
+  html[data-theme="neon"] .schedbox .sk{color:#9df7ff}
 </style>
 </head>
 <body>
@@ -262,6 +282,11 @@
     limitDirty: false,
     limitFocus: false,
     limitMsg: { type: "", text: "" },
+    // 🗓️ 게임 시작 예정 일시(datetime-local, KST 기준 입력)
+    schedDraft: "",
+    schedDirty: false,
+    schedFocus: false,
+    schedMsg: { type: "", text: "" },
     shieldMsg: { type: "", text: "" },
     rouletteMsg: { type: "", text: "" },
     lastRoulette: "",
@@ -449,8 +474,9 @@
         if (!S.prizeModeDirty && j.game) S.prizeMode = j.game.prize_mode === "split" ? "split" : "single";
         if (!S.splitNoteDirty && j.game) S.splitNote = j.game.prize_split_note || "1등 70% · 2등 30%";
         if (!S.limitDirty) S.limitDraft = j.game && j.game.max_participants != null ? String(j.game.max_participants) : "";
+        if (!S.schedDirty) S.schedDraft = isoToLocal(j.game && j.game.scheduled_start_at);
         // 입력 중인 칸이 있으면 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
-        if (S.rulesFocus || S.noticeFocus || S.prizeFocus || S.splitNoteFocus || S.limitFocus) return;
+        if (S.rulesFocus || S.noticeFocus || S.prizeFocus || S.splitNoteFocus || S.limitFocus || S.schedFocus) return;
         render();
       })
       .catch(function () { S.loadError = true; render(); });
@@ -500,6 +526,8 @@
       '<div class="pmeta">' +
       metaRow("전화", phoneVal ? fmtPhone(p) : "", phoneVal, "전화번호") +
       metaRow("복구코드", p.recovery_code || "", p.recovery_code || "", "복구 코드") +
+      '<div class="mrow"><span class="mk">방문</span><span class="pill visit' +
+        (Number((p && p.visit_count) || 0) > 0 ? '' : ' none') + '">👀 ' + esc(visitText(p)) + '</span></div>' +
       '</div></div>';
   }
 
@@ -630,6 +658,132 @@
       '</section>';
   }
 
+  /* ---------- 🗓️ 게임 시작 예정 일시 (2026-12-02e) ---------- */
+  // 관리자가 고른 시작 예정 일시를 KST 로 보여 준다(모집 중 참가자 화면에도 크게 나온다).
+  function schedOf(d) {
+    var v = d && d.game ? d.game.scheduled_start_at : null;
+    return v ? String(v) : null;
+  }
+  function weekdayKo(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" });
+    return f.format(d).replace(/[^\uAC00-\uD7A3]/g, "");
+  }
+  // "12월 2일 (수) 오후 8:00" — 분이 00이면 "오후 8시"
+  function schedText(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var f = new Intl.DateTimeFormat("ko-KR", {
+      timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true
+    });
+    var p = {};
+    f.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    var h = parseInt(p.hour, 10);
+    if (isNaN(h)) h = 0;
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    var ampm = p.dayPeriod || (h < 12 ? "오전" : "오후");
+    var time = p.minute === "00" ? ampm + " " + h12 + "시" : ampm + " " + h12 + ":" + p.minute;
+    return p.month + "월 " + p.day + "일 (" + weekdayKo(iso) + ") " + time;
+  }
+  function schedRemain(iso) {
+    if (!iso) return "";
+    var t = new Date(iso).getTime();
+    if (isNaN(t)) return "";
+    var diff = t - nowServer();
+    if (diff <= 0) return "예정 시각이 지났습니다";
+    var m = Math.floor(diff / 60000);
+    if (m < 1) return "곧 시작";
+    var h = Math.floor(m / 60), mm = m % 60;
+    return h > 0 ? h + "시간 " + mm + "분 남음" : mm + "분 남음";
+  }
+  function schedSummary(d) {
+    var iso = schedOf(d);
+    return iso ? schedText(iso) + " · " + schedRemain(iso) : "설정 안 됨 · 참가자 화면에 안 보입니다";
+  }
+  // datetime-local 입력값("2026-12-02T20:00") ↔ ISO 문자열. 입력·표시 모두 KST 기준으로 다룬다.
+  function localToIso(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) s += ":00";
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(s)) s += "+09:00";
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  function isoToLocal(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var f = new Intl.DateTimeFormat("ko-KR", {
+      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false
+    });
+    var p = {};
+    f.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    var hh = p.hour === "24" ? "00" : p.hour;
+    return p.year + "-" + p.month + "-" + p.day + "T" + hh + ":" + p.minute;
+  }
+  function schedCard(d) {
+    var iso = schedOf(d);
+    var val = S.schedDirty ? S.schedDraft : isoToLocal(iso);
+    var m = S.schedMsg || { type: "", text: "" };
+    var recruiting = d.game.status === "recruiting";
+    return '<section class="card" id="schedCard">' +
+      '<div class="row between"><div class="kicker" style="margin:0">🗓️ 게임 시작 예정</div>' +
+      (iso ? '<span class="pill run">참가자 화면에 표시 중</span>' : '<span class="pill">표시 안 함</span>') + '</div>' +
+      '<p class="sub" style="margin-top:6px">모집 중인 참가자 화면에 <strong style="color:#fff">크게</strong> 보입니다(공지 아래·내 정보 위). 날짜·시간은 한국 시간(KST) 기준입니다.</p>' +
+      (iso ? '<div class="schedbox"><div class="sk">지금 표시되는 값</div><div class="sv">🗓️ ' + esc(schedText(iso)) + '</div>' +
+        '<div class="sm">' + esc(schedRemain(iso)) + (recruiting ? '' : ' · 지금은 모집 중이 아니라 화면에 보이지 않습니다') + '</div></div>'
+        : '<p class="rulehint" style="margin-top:10px">아직 설정하지 않았습니다. 비워 두면 참가자 화면에 아무 박스도 나오지 않습니다.</p>') +
+      '<label class="f" for="schedInput" style="margin-top:12px">시작 예정 일시 (KST)</label>' +
+      '<input class="dtinput" id="schedInput" type="datetime-local" value="' + esc(val) + '" aria-label="게임 시작 예정 일시">' +
+      '<div class="schedrow">' +
+      '<button class="btn" id="schedSave">저장</button>' +
+      '<button class="btn ghost" id="schedClear"' + (iso ? '' : ' disabled') + '>지우기</button>' +
+      '</div>' +
+      '<p class="rulehint">게임을 시작하거나 전체 초기화를 하면 이 값은 지워집니다.</p>' +
+      (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
+      '</section>';
+  }
+
+  /* ---------- 👀 방문(접속) 횟수 (2026-12-02e) ---------- */
+  function totalVisits(d) {
+    if (d && d.stats && d.stats.total_visits != null) return Number(d.stats.total_visits);
+    if (d && d.game && d.game.total_visits != null) return Number(d.game.total_visits);
+    return 0;
+  }
+  function visitedCount(d) {
+    if (d && d.stats && d.stats.visited_participants != null) return Number(d.stats.visited_participants);
+    return (d && d.participants ? d.participants : []).filter(function (p) { return Number(p.visit_count || 0) > 0; }).length;
+  }
+  // 최근 접속: 방금 전 / N분 전 / N시간 전 / 12/2 08:10
+  function relTime(iso) {
+    if (!iso) return "";
+    var t = new Date(iso).getTime();
+    if (isNaN(t)) return "";
+    var diff = nowServer() - t;
+    if (diff < 60000) return "방금 전";
+    var m = Math.floor(diff / 60000);
+    if (m < 60) return m + "분 전";
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + "시간 전";
+    return kstShort(iso);
+  }
+  function visitText(p) {
+    var n = Number((p && p.visit_count) || 0);
+    if (!n) return "미방문";
+    var when = relTime(p.last_visited_at);
+    return n + "회" + (when ? " · " + when : "");
+  }
+  function visitSummary(d) {
+    return "👀 총 " + totalVisits(d) + "회 · 접속 참가자 " + visitedCount(d) + "명";
+  }
+  function visitsLine(d) {
+    return '<div class="heroVisit">👀 총 사이트 방문 <b>' + totalVisits(d) + '회</b>' +
+      ' · 접속한 참가자 <b>' + visitedCount(d) + '명</b> / ' + (d.stats.total || 0) + '명</div>';
+  }
+
   /* ---------- 🛡️ 랜덤 생존 방패 ---------- */
   function shieldSummary(d) {
     var holders = d.stats.shield_holders != null ? d.stats.shield_holders : d.participants.filter(function (p) { return Number(p.shield_count || 0) > 0; }).length;
@@ -755,6 +909,8 @@
         '<button class="btn ghost mini" data-del="' + esc(p.id) + '" data-name="' + esc(p.username) + '">삭제</button></span>') + '</li>';
     }).join("");
     return '<section class="card" id="participantsCard">' +
+      '<div class="row between" style="margin-bottom:10px"><span class="kicker" style="margin:0">👀 방문 현황</span>' +
+      '<span class="pill visit">' + esc(visitSummary(d)) + '</span></div>' +
       (d.stats.total
         ? '<ul class="list">' + items + '</ul>'
         : '<p class="note" style="margin:0">아직 참가자가 없습니다. 참가자용 사이트 링크를 공유해 주세요.</p>') +
@@ -864,6 +1020,12 @@
           ? '서버가 ' + esc(ruleSummary(rules)) + ' 규칙으로 자동 처리합니다. 탈락자를 직접 고를 수 없습니다.'
           : '최종 결과가 확정되었습니다. 상금 지급 상태를 관리해 주세요.')) + '</p>';
 
+    if (g.scheduled_start_at) {
+      html += '<div class="heroSched"><span class="k">🗓️ 게임 시작 예정</span>' + esc(schedText(g.scheduled_start_at)) +
+        (g.status === "recruiting" ? ' <span style="font-weight:700;color:#ffb3ba">· ' + esc(schedRemain(g.scheduled_start_at)) + '</span>' : '') +
+        '</div>';
+    }
+
     if (g.status === "running") {
       var target = g.next_elimination_at ? new Date(g.next_elimination_at).getTime() : 0;
       var left = Math.max(0, target - nowServer());
@@ -881,7 +1043,8 @@
       '<div class="stat"><div class="k">탈락자</div><div class="v">' + d.stats.eliminated + '<small>명</small></div></div>' +
       '</div>' +
       '<div class="heroRules">⚙️ ' + esc(ruleSummary(rules)) + ' · 🏆 ' + esc(prizeTextOf(d)) + (prizeModeOf(d) === "split" ? ' (1·2등 나누기)' : ' (1등 독식)') +
-      (limitOf(d) != null ? ' · ⏳ 선착순 ' + limitOf(d) + '명' : '') + '</div>';
+      (limitOf(d) != null ? ' · ⏳ 선착순 ' + limitOf(d) + '명' : '') + '</div>' +
+      visitsLine(d);
 
     html += '<div class="heroActions" id="heroActions">';
     if (g.status === "recruiting") {
@@ -924,6 +1087,7 @@
     var d = S.data;
     var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
     html += heroCard(d);
+    html += acc("sched", "🗓️ 게임 시작 예정 일시", schedSummary(d), schedCard(d));
     html += acc("notice", "📣 한 줄 공지", noticeValue(d) || "공지 없음", noticeCard(d));
     html += acc("prize", "💰 상금 & 1·2등 분배", prizeSummary(d), prizeCard(d));
     html += acc("rules", "⚙️ 탈락 규칙", ruleSummary(rulesOf(d)), rulesCard(d));
@@ -934,9 +1098,9 @@
       html += acc("roulette", "🎡 이벤트 룰렛", rouletteSummary(), rouletteCard(d));
     }
     if (d.game.status === "recruiting") {
-      html += acc("rec", "👥 참가자 목록", d.stats.total + "명", participantsCard(d));
+      html += acc("rec", "👥 참가자 목록", d.stats.total + "명 · 👀 총 " + totalVisits(d) + "회", participantsCard(d));
     } else {
-      html += acc("alive", "👥 생존자 목록", d.stats.alive + "명", aliveCard(d));
+      html += acc("alive", "👥 생존자 목록", d.stats.alive + "명 · 👀 총 " + totalVisits(d) + "회", aliveCard(d));
       html += acc("out", "☠️ 탈락자 목록", d.stats.eliminated + "명", outCard(d));
     }
     if (d.game.status === "finished") {
@@ -978,6 +1142,10 @@
     if (ps) ps.addEventListener("click", doSavePrize);
     var ms = document.getElementById("maxSave");
     if (ms) ms.addEventListener("click", doSaveLimit);
+    var ss = document.getElementById("schedSave");
+    if (ss) ss.addEventListener("click", function () { doSaveSchedule(false); });
+    var sc = document.getElementById("schedClear");
+    if (sc) sc.addEventListener("click", function () { doSaveSchedule(true); });
     var shb = document.getElementById("shieldBtn");
     if (shb) shb.addEventListener("click", doGrantShield);
     var rlb = document.getElementById("rouletteBtn");
@@ -1283,6 +1451,44 @@
     });
   }
 
+  /* ---------- 🗓️ 시작 예정 일시 저장/지우기 ---------- */
+  function doSaveSchedule(clear) {
+    if (S.busy) return;
+    var input = document.getElementById("schedInput");
+    var raw = clear ? "" : (input ? input.value : S.schedDraft);
+    S.schedMsg = { type: "", text: "" };
+    var iso = localToIso(raw);
+    if (!clear && !iso) {
+      S.schedMsg = { type: "err", text: "시작 예정 일시를 입력해 주세요." };
+      render(); return;
+    }
+    S.busy = true;
+    var btn = document.getElementById(clear ? "schedClear" : "schedSave");
+    if (btn) { btn.disabled = true; btn.textContent = clear ? "지우는 중…" : "저장 중…"; }
+    api("update-scheduled-start", { scheduled_start_at: clear ? null : iso }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.schedDirty = false;
+        S.schedDraft = isoToLocal(j.scheduled_start_at);
+        S.schedMsg = {
+          type: "ok",
+          text: j.scheduled_start_at
+            ? "🗓️ 시작 예정을 '" + schedText(j.scheduled_start_at) + "'(KST)로 저장했습니다. 참가자 모집 화면에 바로 보입니다."
+            : "시작 예정을 지웠습니다. 참가자 화면에서 박스가 사라집니다."
+        };
+        S.actionError = ""; S.actionOk = "";
+        showToast(j.scheduled_start_at ? "🗓️ 시작 예정 " + schedText(j.scheduled_start_at) : "🗓️ 시작 예정 삭제");
+      } else {
+        S.schedMsg = { type: "err", text: (j && j.message) || "시작 예정 일시를 저장하지 못했습니다." };
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.schedMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
   /* ---------- 🛡️ 방패 지급 ---------- */
   function doGrantShield() {
     if (S.busy) return;
@@ -1473,17 +1679,23 @@
         S.limitDraft = t.value;
         S.limitDirty = true;
         S.limitMsg = { type: "", text: "" };
+      } else if (t.id === "schedInput") {
+        S.schedDraft = t.value;
+        S.schedDirty = true;
+        S.schedMsg = { type: "", text: "" };
       }
     });
     appEl.addEventListener("focusin", function (e) {
       if (isPrizeInput(e.target)) S.prizeFocus = true;
       if (isSplitInput(e.target)) S.splitNoteFocus = true;
       if (e.target && e.target.id === "maxInput") S.limitFocus = true;
+      if (e.target && e.target.id === "schedInput") S.schedFocus = true;
     });
     appEl.addEventListener("focusout", function (e) {
       if (isPrizeInput(e.target)) setTimeout(function () { S.prizeFocus = isPrizeInput(document.activeElement); }, 0);
       if (isSplitInput(e.target)) setTimeout(function () { S.splitNoteFocus = isSplitInput(document.activeElement); }, 0);
       if (e.target && e.target.id === "maxInput") setTimeout(function () { S.limitFocus = document.activeElement === document.getElementById("maxInput"); }, 0);
+      if (e.target && e.target.id === "schedInput") setTimeout(function () { S.schedFocus = document.activeElement === document.getElementById("schedInput"); }, 0);
     });
   })();
 
