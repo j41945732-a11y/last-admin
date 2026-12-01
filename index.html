@@ -105,6 +105,12 @@
   details.fold > summary .chev{color:var(--muted2); font-size:11px; transition:transform .15s; flex:0 0 auto}
   details.fold[open] > summary .chev{transform:rotate(180deg)}
   details.fold > .fbody{padding:2px 2px 0}
+  /* ---- 실시간 한 줄 공지 ---- */
+  .nbox{margin-top:12px; padding:12px 14px; border-radius:12px; background:rgba(255,45,63,.08); border:1px solid rgba(255,45,63,.38)}
+  .nbox .nk{font-size:10px; letter-spacing:.16em; font-weight:800; color:#ff8b96; margin-bottom:3px}
+  .nbox .nt{font-size:13.5px; font-weight:700; color:#fff; line-height:1.5; word-break:keep-all}
+  .ncard .kicker{margin:0}
+  .ncount{font-size:11px; color:var(--muted2); font-weight:600; margin:8px 2px 0; text-align:right; font-variant-numeric:tabular-nums}
   @media (max-width:380px){ .stats{grid-template-columns:1fr 1fr} }
 </style>
 </head>
@@ -137,6 +143,10 @@
     rules: null,
     rulesDirty: false,
     rulesFocus: false,
+    noticeDraft: "",
+    noticeDirty: false,
+    noticeFocus: false,
+    noticeMsg: { type: "", text: "" },
     open: {}
   };
 
@@ -304,8 +314,8 @@
         if (j.server_now) S.offset = new Date(j.server_now).getTime() - Date.now();
         S.data = j; S.loadError = false;
         if (!S.rulesDirty) S.rules = rulesOf(j);
-        // 탈락 규칙 입력 중에는 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
-        if (S.rulesFocus) return;
+        // 탈락 규칙 · 공지 입력 중에는 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
+        if (S.rulesFocus || S.noticeFocus) return;
         render();
       })
       .catch(function () { S.loadError = true; render(); });
@@ -370,6 +380,27 @@
     if (g.status === "running") return '<span class="pill run">진행 중</span>';
     if (g.status === "finished") return '<span class="pill win">종료</span>';
     return '<span class="pill">모집 중</span>';
+  }
+
+  /* ---------- 실시간 한 줄 공지 (모집 중·진행 중·종료 모두 사용) ---------- */
+  function noticeCard(d) {
+    var cur = d.game && d.game.notice_text ? String(d.game.notice_text) : "";
+    var val = S.noticeDirty ? S.noticeDraft : cur;
+    var m = S.noticeMsg || { type: "", text: "" };
+    return '<section class="card ncard" id="noticeCard">' +
+      '<div class="row between"><div class="kicker">📣 실시간 한 줄 공지</div>' +
+      (cur ? '<span class="pill run">참가자 화면에 표시 중</span>' : '<span class="pill">공지 없음</span>') + '</div>' +
+      '<p class="sub" style="margin-top:6px">참가자 사이트 제목 바로 아래 배너로 보입니다. 모집 중·진행 중·종료 후 모두 바로 바꿀 수 있습니다.</p>' +
+      (cur ? '<div class="nbox"><div class="nk">지금 공지</div><div class="nt">' + esc(cur) + '</div></div>' : '') +
+      '<label class="f" for="noticeInput" style="margin-top:12px">공지 내용 (최대 120자)</label>' +
+      '<input id="noticeInput" value="' + esc(val) + '" maxlength="120" autocomplete="off" spellcheck="false" placeholder="예: 3라운드 시작! 지금 4명 남았습니다" aria-label="한 줄 공지 내용">' +
+      '<div class="ncount" id="noticeCount">' + String(val).length + ' / 120</div>' +
+      '<div class="row" style="gap:8px;margin-top:2px">' +
+      '<button class="btn" id="noticeSave" style="flex:1.35">공지 올리기</button>' +
+      '<button class="btn ghost" id="noticeClear" style="flex:1"' + (cur ? '' : ' disabled') + '>공지 내리기</button>' +
+      '</div>' +
+      (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
+      '</section>';
   }
 
   function headerCard(d) {
@@ -514,6 +545,7 @@
     }
     var d = S.data;
     var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
+    html += noticeCard(d);
     html += headerCard(d);
     if (d.game.status === "recruiting") { html += recruitingCard(d); html += rulesCard(d); }
     if (d.game.status === "running") { html += countdownCard(d); html += rulesCard(d); html += listsCard(d); html += eventsCard(d); }
@@ -544,6 +576,10 @@
     if (rb) rb.addEventListener("click", doReset);
     var sr = document.getElementById("saveRules");
     if (sr) sr.addEventListener("click", doSaveRules);
+    var ns = document.getElementById("noticeSave");
+    if (ns) ns.addEventListener("click", function () { doUpdateNotice(false); });
+    var nc = document.getElementById("noticeClear");
+    if (nc) nc.addEventListener("click", function () { doUpdateNotice(true); });
     Array.prototype.forEach.call(document.querySelectorAll("details[data-toggle]"), function (dt) {
       dt.addEventListener("toggle", function () { S.open[dt.getAttribute("data-toggle")] = dt.open; });
     });
@@ -696,6 +732,41 @@
     });
   }
 
+  /* ---------- 실시간 한 줄 공지 저장/내리기 ---------- */
+  function doUpdateNotice(clear) {
+    if (S.busy) return;
+    var input = document.getElementById("noticeInput");
+    var raw = clear ? "" : (input ? input.value : S.noticeDraft);
+    var text = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+    S.noticeMsg = { type: "", text: "" };
+    if (!clear && !text) { S.noticeMsg = { type: "err", text: "공지 내용을 입력해 주세요." }; render(); return; }
+    if (text.length > 120) { S.noticeMsg = { type: "err", text: "공지는 120자까지 입력할 수 있습니다." }; render(); return; }
+    S.busy = true;
+    var btn = document.getElementById(clear ? "noticeClear" : "noticeSave");
+    if (btn) { btn.disabled = true; btn.textContent = clear ? "내리는 중…" : "올리는 중…"; }
+    api("update-notice", { notice_text: clear ? null : text }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.noticeDirty = false;
+        S.noticeDraft = j.notice_text || "";
+        S.noticeMsg = {
+          type: "ok",
+          text: j.notice_text
+            ? "공지를 올렸습니다. 참가자 화면 제목 아래에 바로 보입니다."
+            : "공지를 내렸습니다. 참가자 화면에서 사라집니다."
+        };
+        S.actionError = ""; S.actionOk = "";
+      } else {
+        S.noticeMsg = { type: "err", text: (j && j.message) || "공지를 저장하지 못했습니다." };
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.noticeMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
   /* ---------- boot ---------- */
   // 규칙 설정 입력은 화면을 다시 그려도 유지되도록 문서 단위로 위임 처리(렌더와 무관하게 한 번만 붙임)
   (function bindRulesDelegation() {
@@ -724,6 +795,26 @@
     appEl.addEventListener("focusout", function (e) {
       if (!isRulesInput(e.target)) return;
       setTimeout(function () { S.rulesFocus = isRulesInput(document.activeElement); }, 0);
+    });
+  })();
+
+  // 공지 입력도 화면 다시 그리기와 무관하게 문서 단위로 한 번만 위임(폴링 중 draft·포커스 보존)
+  (function bindNoticeDelegation() {
+    function isNoticeInput(el) { return !!(el && el.id === "noticeInput"); }
+    var appEl = document.getElementById("app");
+    appEl.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || t.id !== "noticeInput") return;
+      S.noticeDraft = t.value;
+      S.noticeDirty = true;
+      S.noticeMsg = { type: "", text: "" };
+      var c = document.getElementById("noticeCount");
+      if (c) c.textContent = String(t.value).length + " / 120";
+    });
+    appEl.addEventListener("focusin", function (e) { if (isNoticeInput(e.target)) S.noticeFocus = true; });
+    appEl.addEventListener("focusout", function (e) {
+      if (!isNoticeInput(e.target)) return;
+      setTimeout(function () { S.noticeFocus = isNoticeInput(document.activeElement); }, 0);
     });
   })();
 
