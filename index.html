@@ -83,6 +83,25 @@
   .toggle.on i{left:27px}
   footer{margin-top:20px; padding-top:14px; border-top:1px solid var(--line); font-size:11px; color:var(--muted2); line-height:1.7}
   .flash{background:rgba(255,45,63,.08); border:1px solid rgba(255,45,63,.35); color:#ffb3ba; border-radius:12px; padding:11px 13px; font-size:12.5px; margin-bottom:12px}
+  .seg{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+  .seg button{min-height:46px; padding:0 10px; border-radius:11px; border:1px solid var(--line2); background:#0c0c0f; color:var(--muted); font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer}
+  .seg button.on{background:rgba(255,45,63,.12); border-color:rgba(255,45,63,.55); color:#fff}
+  .seg button:active{transform:translateY(1px)}
+  .nums{display:flex; gap:8px; margin-top:10px}
+  .nf{flex:1 1 0; display:flex; align-items:center; gap:8px; min-height:50px; padding:0 13px; border-radius:12px; background:#0c0c0f; border:1px solid var(--line2); min-width:0}
+  .nf span{font-size:12px; color:var(--muted); font-weight:700; white-space:nowrap}
+  .nf input{flex:1 1 auto; min-width:0; min-height:44px; padding:0; border:0; background:transparent; text-align:right; font-size:17px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--fg)}
+  .nf input:focus{outline:none}
+  .nf:focus-within{border-color:var(--red)}
+  .nf em{font-style:normal; font-size:12px; color:var(--muted); font-weight:700}
+  .rulehint{font-size:11.5px; color:var(--muted2); margin:8px 2px 0; line-height:1.6}
+  details.fold{margin-top:10px}
+  details.fold > summary{list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 13px; border:1px solid var(--line); border-radius:12px; background:var(--panel2)}
+  details.fold > summary::-webkit-details-marker{display:none}
+  details.fold > summary .st{display:flex; align-items:center; gap:8px; min-width:0}
+  details.fold > summary .chev{color:var(--muted2); font-size:11px; transition:transform .15s; flex:0 0 auto}
+  details.fold[open] > summary .chev{transform:rotate(180deg)}
+  details.fold > .fbody{padding:2px 2px 0}
   @media (max-width:380px){ .stats{grid-template-columns:1fr 1fr} }
 </style>
 </head>
@@ -111,7 +130,11 @@
     busy: false,
     loadError: false,
     tick: null,
-    poll: null
+    poll: null,
+    rules: null,
+    rulesDirty: false,
+    rulesFocus: false,
+    open: {}
   };
 
   /* ---------- storage ---------- */
@@ -159,6 +182,106 @@
   }
   function nowServer() { return Date.now() + S.offset; }
 
+  /* ---------- 탈락 규칙 설정 ---------- */
+  // 서버가 내려준 현재 규칙(없으면 기본값: 고정 1명 · 랜덤 10~60분)
+  function rulesOf(d) {
+    var r = (d && ((d.game && d.game.settings) || d.settings)) || {};
+    return {
+      elim_count_mode: r.elim_count_mode === "random" ? "random" : "fixed",
+      elim_count_fixed: Number(r.elim_count_fixed || 1),
+      elim_count_max: Number(r.elim_count_max || 3),
+      interval_mode: r.interval_mode === "fixed" ? "fixed" : "random",
+      interval_fixed_minutes: Number(r.interval_fixed_minutes || 30),
+      interval_min_minutes: Number(r.interval_min_minutes || 10),
+      interval_max_minutes: Number(r.interval_max_minutes || 60)
+    };
+  }
+
+  function ruleWhen(r) {
+    return r.interval_mode === "fixed"
+      ? r.interval_fixed_minutes + "분마다"
+      : r.interval_min_minutes + "~" + r.interval_max_minutes + "분마다";
+  }
+
+  function ruleCount(r) {
+    return r.elim_count_mode === "random"
+      ? "1~" + r.elim_count_max + "명씩"
+      : r.elim_count_fixed + "명씩";
+  }
+
+  function ruleSummary(r) { return ruleWhen(r) + " " + ruleCount(r) + " 탈락"; }
+
+  function intVal(id, fallback) {
+    var e = document.getElementById(id);
+    if (!e) return fallback;
+    var n = parseInt(String(e.value).replace(/[^0-9]/g, ""), 10);
+    return isNaN(n) ? fallback : n;
+  }
+
+  function readRulesFromDom() {
+    var cur = S.rules || rulesOf(S.data);
+    return {
+      elim_count_mode: cur.elim_count_mode,
+      elim_count_fixed: intVal("nElimFixed", cur.elim_count_fixed),
+      elim_count_max: intVal("nElimMax", cur.elim_count_max),
+      interval_mode: cur.interval_mode,
+      interval_fixed_minutes: intVal("nIvFixed", cur.interval_fixed_minutes),
+      interval_min_minutes: intVal("nIvMin", cur.interval_min_minutes),
+      interval_max_minutes: intVal("nIvMax", cur.interval_max_minutes)
+    };
+  }
+
+  function segRow(field, cur, opts) {
+    return '<div class="seg" role="group">' + opts.map(function (o) {
+      var on = cur === o[0];
+      return '<button type="button"' + (on ? ' class="on"' : '') + ' data-rule="' + field + '" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function numField(id, label, value, unit) {
+    return '<label class="nf"><span>' + esc(label) + '</span>' +
+      '<input id="' + id + '" type="number" inputmode="numeric" min="1" max="1440" step="1" value="' + esc(String(value)) + '" aria-label="' + esc(label) + '">' +
+      '<em>' + esc(unit) + '</em></label>';
+  }
+
+  function rulesCard(d) {
+    var running = d.game.status === "running";
+    var applied = rulesOf(d);
+    var r = S.rules || applied;
+    var countNums = r.elim_count_mode === "random"
+      ? numField("nElimMax", "한 번에 1 ~", r.elim_count_max, "명")
+      : numField("nElimFixed", "한 번에", r.elim_count_fixed, "명");
+    var countHint = r.elim_count_mode === "random"
+      ? "회차마다 1명부터 입력한 최대 인원까지 무작위로 탈락합니다. 마지막 1명은 남습니다."
+      : "회차마다 입력한 인원만큼 탈락합니다. 마지막 1명은 남습니다.";
+    var ivNums = r.interval_mode === "fixed"
+      ? numField("nIvFixed", "간격", r.interval_fixed_minutes, "분")
+      : numField("nIvMin", "최소", r.interval_min_minutes, "분") + numField("nIvMax", "최대", r.interval_max_minutes, "분");
+    var ivHint = r.interval_mode === "fixed"
+      ? "탈락 후 입력한 시간(분) 뒤에 다음 탈락이 진행됩니다."
+      : "탈락 후 최소~최대 사이의 무작위 시간 뒤에 다음 탈락이 진행됩니다.";
+    return '<section class="card" id="rulesCard">' +
+      '<div class="row between"><div class="kicker" style="margin:0">탈락 규칙 설정</div>' + (running ? '<span class="pill run">바로 적용 가능</span>' : '<span class="pill">저장 즉시 적용</span>') + '</div>' +
+      '<p class="sub" style="margin-top:6px">지금 규칙: <strong style="color:#fff">' + esc(ruleSummary(applied)) + '</strong></p>' +
+      '<div class="divider"></div>' +
+      '<div class="h">탈락 인원</div>' +
+      segRow("elim_count_mode", r.elim_count_mode, [["fixed", "고정 인원"], ["random", "랜덤 (1~N명)"]]) +
+      '<div class="nums">' + countNums + '</div>' +
+      '<p class="rulehint">' + esc(countHint) + '</p>' +
+      '<div class="divider"></div>' +
+      '<div class="h">다음 탈락 시간</div>' +
+      segRow("interval_mode", r.interval_mode, [["fixed", "직접 지정"], ["random", "랜덤"]]) +
+      '<div class="nums">' + ivNums + '</div>' +
+      '<p class="rulehint">' + esc(ivHint) + '</p>' +
+      '<button class="btn" id="saveRules" style="margin-top:14px">' + (running ? '설정 저장 및 다음 탈락 시간에 바로 적용' : '설정 저장') + '</button>' +
+      '<p class="rulehint">' + (running
+        ? '저장하면 다음 탈락 예정 시각이 지금부터 새 간격으로 다시 계산됩니다.'
+        : '저장한 규칙은 게임을 시작할 때부터 적용됩니다.') + '</p>' +
+      (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
+      (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
+      '</section>';
+  }
+
   function api(action, body) {
     var opts = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ action: action }, body || {})) };
     if (S.token) opts.headers["x-admin-token"] = S.token;
@@ -177,6 +300,9 @@
         if (!j || !j.ok) throw new Error("bad");
         if (j.server_now) S.offset = new Date(j.server_now).getTime() - Date.now();
         S.data = j; S.loadError = false;
+        if (!S.rulesDirty) S.rules = rulesOf(j);
+        // 탈락 규칙 입력 중에는 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
+        if (S.rulesFocus) return;
         render();
       })
       .catch(function () { S.loadError = true; render(); });
@@ -245,10 +371,11 @@
 
   function headerCard(d) {
     var g = d.game;
+    var rules = rulesOf(d);
     return '<section class="card"><div class="row between"><div class="kicker" style="margin:0">게임 상태</div>' + statusPill(g) + '</div>' +
       '<div style="margin-top:10px">' +
       (g.status === "recruiting" ? '<div style="font-size:20px;font-weight:800">참가자 모집 중</div><p class="note" style="margin-top:4px">참가자를 모으고 게임을 시작하세요. 시작하면 추가 참가와 삭제가 모두 잠깁니다.</p>' : '') +
-      (g.status === "running" ? '<div style="font-size:20px;font-weight:800">게임 진행 중</div><p class="note" style="margin-top:4px">서버가 10~60분마다 생존자 한 명을 자동으로 탈락시킵니다. 탈락자를 직접 고를 수 없습니다.</p>' : '') +
+      (g.status === "running" ? '<div style="font-size:20px;font-weight:800">게임 진행 중</div><p class="note" style="margin-top:4px">서버가 ' + esc(ruleSummary(rules)) + ' 규칙으로 자동 처리합니다. 탈락자를 직접 고를 수 없습니다.</p>' : '') +
       (g.status === "finished" ? '<div style="font-size:20px;font-weight:800">게임 종료</div><p class="note" style="margin-top:4px">최종 우승자가 결정되었습니다. 상금 지급 상태를 관리해 주세요.</p>' : '') +
       '</div>' +
       '<div class="divider"></div>' +
@@ -266,10 +393,14 @@
         '<button class="btn ghost mini" data-del="' + esc(p.id) + '" data-name="' + esc(p.username) + '">삭제</button></span>') + '</li>';
     }).join("");
     return '<section class="card"><div class="row between"><div class="h">참가자 목록</div><div class="pill">' + d.stats.total + '명</div></div>' +
-      (d.stats.total ? '<ul class="list" style="margin-top:6px">' + items + '</ul>' : '<p class="note" style="margin:10px 0 0">아직 참가자가 없습니다. 참가자용 사이트 링크를 공유해 주세요.</p>') +
+      (d.stats.total
+        ? '<details class="fold" data-toggle="rec"' + (S.open.rec ? ' open' : '') + '>' +
+          '<summary><span class="st"><span style="font-size:13.5px;font-weight:700">참가자 목록 상세보기</span><span class="pill">' + d.stats.total + '명</span></span><span class="chev">▼</span></summary>' +
+          '<div class="fbody"><ul class="list">' + items + '</ul></div></details>'
+        : '<p class="note" style="margin:10px 0 0">아직 참가자가 없습니다. 참가자용 사이트 링크를 공유해 주세요.</p>') +
       '<div class="divider"></div>' +
       '<button class="btn" id="startBtn"' + (d.stats.total < 2 ? ' disabled' : '') + '>게임 시작</button>' +
-      '<p class="note" style="margin-top:8px">' + (d.stats.total < 2 ? '참가자가 2명 이상이어야 시작할 수 있습니다.' : '시작하면 10~60분마다 자동으로 탈락자가 발생합니다.') + '</p>' +
+      '<p class="note" style="margin-top:8px">' + (d.stats.total < 2 ? '참가자가 2명 이상이어야 시작할 수 있습니다.' : '시작하면 ' + esc(ruleSummary(rulesOf(d))) + ' 규칙으로 자동 진행됩니다.') + '</p>' +
       (d.stats.total ? '<button class="btn ghost" id="clearBtn" style="margin-top:10px">참가자 전체 정리</button>' : '') +
       (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
       (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
@@ -293,20 +424,27 @@
     var alive = d.participants.filter(function (p) { return p.status === "alive"; });
     var out = d.participants.filter(function (p) { return p.status === "eliminated"; });
     var win = d.participants.filter(function (p) { return p.status === "winner"; });
-    var html = '<section class="card"><div class="h">생존자 · 탈락자</div>';
-    html += '<div class="kicker" style="margin-top:12px">생존자 ' + (alive.length + win.length) + '명</div>';
-    html += (alive.length + win.length)
-      ? '<ul class="list">' + alive.concat(win).map(function (p) {
+    var aliveTotal = alive.length + win.length;
+    var aliveWrap = aliveTotal
+      ? '<details class="fold" data-toggle="alive"' + (S.open.alive ? ' open' : '') + '>' +
+        '<summary><span class="st"><span style="font-size:13.5px;font-weight:700">생존자 목록 상세보기</span><span class="pill alive">' + aliveTotal + '명</span></span><span class="chev">▼</span></summary>' +
+        '<div class="fbody"><ul class="list">' +
+        alive.concat(win).map(function (p) {
           return '<li class="pitem">' + participantCell(p, p.status === "winner" ? '<span class="pill win">🏆 우승</span>' : '<span class="pill alive">🟢 생존</span>') + '</li>';
-        }).join("") + '</ul>'
+        }).join("") + '</ul></div></details>'
       : '<p class="note" style="margin:6px 0 0">없음</p>';
-    html += '<div class="kicker" style="margin-top:14px">탈락자 ' + out.length + '명</div>';
-    html += out.length
-      ? '<ul class="list">' + out.map(function (p) {
+    var outWrap = out.length
+      ? '<details class="fold" data-toggle="out"' + (S.open.out ? ' open' : '') + '>' +
+        '<summary><span class="st"><span style="font-size:13.5px;font-weight:700">탈락자 목록 상세보기</span><span class="pill out">' + out.length + '명</span></span><span class="chev">▼</span></summary>' +
+        '<div class="fbody"><ul class="list">' +
+        out.map(function (p) {
           return '<li class="pitem">' + participantCell(p, '<span class="when">' + esc(kst(p.eliminated_at)) + '</span>') + '</li>';
-        }).join("") + '</ul>'
+        }).join("") + '</ul></div></details>'
       : '<p class="note" style="margin:6px 0 0">아직 탈락자가 없습니다.</p>';
-    return html + '</section>';
+    return '<section class="card"><div class="h">생존자 · 탈락자</div>' +
+      '<div class="kicker" style="margin-top:12px">생존자 ' + aliveTotal + '명</div>' + aliveWrap +
+      '<div class="kicker" style="margin-top:14px">탈락자 ' + out.length + '명</div>' + outWrap +
+      '</section>';
   }
 
   function eventsCard(d) {
@@ -374,8 +512,8 @@
     var d = S.data;
     var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
     html += headerCard(d);
-    if (d.game.status === "recruiting") html += recruitingCard(d);
-    if (d.game.status === "running") { html += countdownCard(d); html += listsCard(d); html += eventsCard(d); }
+    if (d.game.status === "recruiting") { html += recruitingCard(d); html += rulesCard(d); }
+    if (d.game.status === "running") { html += countdownCard(d); html += rulesCard(d); html += listsCard(d); html += eventsCard(d); }
     if (d.game.status === "finished") { html += finishCard(d); html += resetCard(d); html += listsCard(d); html += eventsCard(d); }
     app.innerHTML = html;
     bind();
@@ -401,6 +539,11 @@
     if (upt) upt.addEventListener("click", function () { doMarkPaid(false); });
     var rb = document.getElementById("resetBtn");
     if (rb) rb.addEventListener("click", doReset);
+    var sr = document.getElementById("saveRules");
+    if (sr) sr.addEventListener("click", doSaveRules);
+    Array.prototype.forEach.call(document.querySelectorAll("details[data-toggle]"), function (dt) {
+      dt.addEventListener("toggle", function () { S.open[dt.getAttribute("data-toggle")] = dt.open; });
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (b) {
       b.addEventListener("click", function () {
         copyText(b.getAttribute("data-copy"), b.getAttribute("data-copy-label"));
@@ -461,7 +604,8 @@
 
   function doStart() {
     if (S.busy) return;
-    if (!confirm("게임을 시작하면 10~60분마다 자동으로 탈락자가 발생합니다. 게임을 시작하시겠습니까?")) return;
+    var summary = ruleSummary(rulesOf(S.data));
+    if (!confirm("게임을 시작하면 " + summary + " 규칙으로 진행됩니다. 게임을 시작하시겠습니까?")) return;
     S.busy = true; S.actionError = ""; S.actionOk = "";
     api("start").then(function (j) {
       S.busy = false;
@@ -500,7 +644,86 @@
     }).catch(function () { S.busy = false; S.actionError = "네트워크 오류가 발생했습니다."; render(); });
   }
 
+  /* ---------- 탈락 규칙 저장 ---------- */
+  function rulesError(msg) {
+    S.actionError = msg; S.actionOk = "";
+    render();
+  }
+
+  function doSaveRules() {
+    if (S.busy) return;
+    var r = readRulesFromDom();
+    var running = !!(S.data && S.data.game.status === "running");
+    if (!(r.elim_count_fixed >= 1)) return rulesError("고정 탈락 인원은 1명 이상이어야 합니다.");
+    if (!(r.elim_count_max >= 1)) return rulesError("랜덤 최대 인원은 1명 이상이어야 합니다.");
+    if (!(r.interval_fixed_minutes >= 1)) return rulesError("고정 탈락 시간은 1분 이상이어야 합니다.");
+    if (!(r.interval_min_minutes >= 1)) return rulesError("랜덤 최소 시간은 1분 이상이어야 합니다.");
+    if (!(r.interval_max_minutes >= 1)) return rulesError("랜덤 최대 시간은 1분 이상이어야 합니다.");
+    if (r.interval_max_minutes < r.interval_min_minutes) return rulesError("랜덤 최대 시간은 최소 시간보다 짧을 수 없습니다.");
+
+    S.busy = true; S.actionError = ""; S.actionOk = "";
+    var btn = document.getElementById("saveRules");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
+    api("update-settings", {
+      elim_count_mode: r.elim_count_mode,
+      elim_count_fixed: r.elim_count_fixed,
+      elim_count_max: r.elim_count_max,
+      interval_mode: r.interval_mode,
+      interval_fixed_minutes: r.interval_fixed_minutes,
+      interval_min_minutes: r.interval_min_minutes,
+      interval_max_minutes: r.interval_max_minutes,
+      apply_now: running
+    }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.rulesDirty = false;
+        S.rules = rulesOf({ settings: j.settings });
+        S.actionOk = "탈락 규칙을 저장했습니다. (" + ruleSummary(S.rules) + ")" +
+          (j.apply_now ? " 다음 탈락 예정 시각을 새 간격으로 다시 계산했습니다." : "");
+        S.actionError = "";
+      } else {
+        S.actionError = (j && j.message) || "탈락 규칙을 저장하지 못했습니다.";
+        S.actionOk = "";
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.actionError = "네트워크 오류가 발생했습니다.";
+      render();
+    });
+  }
+
   /* ---------- boot ---------- */
+  // 규칙 설정 입력은 화면을 다시 그려도 유지되도록 문서 단위로 위임 처리(렌더와 무관하게 한 번만 붙임)
+  (function bindRulesDelegation() {
+    function isRulesInput(el) {
+      return !!(el && el.tagName === "INPUT" && el.closest && el.closest("#rulesCard"));
+    }
+    var appEl = document.getElementById("app");
+    appEl.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-rule]") : null;
+      if (!b) return;
+      e.preventDefault();
+      S.rules = readRulesFromDom();
+      S.rules[b.getAttribute("data-rule")] = b.getAttribute("data-val");
+      S.rulesDirty = true;
+      render();
+    });
+    appEl.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || !t.id || !/^(nElim|nIv)/.test(t.id)) return;
+      S.rules = readRulesFromDom();
+      S.rulesDirty = true;
+    });
+    appEl.addEventListener("focusin", function (e) {
+      if (isRulesInput(e.target)) S.rulesFocus = true;
+    });
+    appEl.addEventListener("focusout", function (e) {
+      if (!isRulesInput(e.target)) return;
+      setTimeout(function () { S.rulesFocus = isRulesInput(document.activeElement); }, 0);
+    });
+  })();
+
   S.token = getTok();
   if (S.token) load(); else render();
   S.poll = setInterval(function () {
