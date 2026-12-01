@@ -147,6 +147,70 @@
   .limitRow input{flex:1 1 auto; min-height:50px}
   .limitRow .btn{width:auto; flex:0 0 auto; padding:0 20px}
   @media (max-width:380px){ .stats{grid-template-columns:1fr 1fr} }
+  /* ==== 2026-12-02d(bundle B): 🎨 테마 · 📂 보관함 ==== */
+  html[data-theme="christmas"]{
+    --bg:#06130c; --panel:#0c1c13; --panel2:#12261a; --line:#1e3a29; --line2:#2d5139;
+    --fg:#f2fbf5; --muted:#a3b9ab; --muted2:#78907f;
+    --red:#e63b45; --green:#3ecf8e; --amber:#f2c14e; --blue:#5ad1a0;
+  }
+  html[data-theme="christmas"] body{
+    background:
+      radial-gradient(85% 48% at 50% -10%, rgba(62,207,142,.18), rgba(62,207,142,0) 62%),
+      radial-gradient(60% 34% at 92% 4%, rgba(230,59,69,.13), rgba(230,59,69,0) 66%),
+      var(--bg);
+  }
+  html[data-theme="christmas"] .brand .dot{background:var(--green); box-shadow:0 0 0 4px rgba(62,207,142,.16), 0 0 10px rgba(62,207,142,.75)}
+  html[data-theme="christmas"] .adm{color:#9fe8bd; border-color:rgba(62,207,142,.45)}
+  html[data-theme="christmas"] .kicker{color:#8fe0b5}
+  html[data-theme="christmas"] .card{background:linear-gradient(180deg,rgba(18,38,26,.92),rgba(12,28,19,.96)); border-color:var(--line)}
+  html[data-theme="christmas"] details.acc{background:linear-gradient(180deg,rgba(18,38,26,.92),rgba(12,28,19,.96))}
+  html[data-theme="christmas"] .btn{background:linear-gradient(135deg,#e63b45,#c4202f 70%,#a81a28); box-shadow:0 0 0 1px rgba(62,207,142,.28), 0 10px 24px rgba(230,59,69,.20)}
+  html[data-theme="christmas"] .btn.ghost{background:rgba(62,207,142,.06); border-color:var(--line2)}
+  html[data-theme="christmas"] .nbox{background:linear-gradient(135deg,rgba(62,207,142,.16),rgba(230,59,69,.08) 70%,rgba(255,255,255,.02)); border-color:rgba(62,207,142,.45)}
+  html[data-theme="christmas"] .seg button.on{background:rgba(62,207,142,.12); border-color:rgba(62,207,142,.55)}
+  html[data-theme="neon"]{
+    --bg:#05060f; --panel:#0a0c1a; --panel2:#10132a; --line:#1c2144; --line2:#2b3166;
+    --fg:#f1f6ff; --muted:#9aa7d8; --muted2:#6c78ad;
+    --red:#00e5ff; --green:#7cff5c; --amber:#ff5cf0; --blue:#8f9bff;
+  }
+  html[data-theme="neon"] body{
+    background:
+      radial-gradient(80% 46% at 50% -8%, rgba(124,92,255,.26), rgba(124,92,255,0) 62%),
+      radial-gradient(60% 36% at 96% 6%, rgba(255,92,240,.18), rgba(255,92,240,0) 64%),
+      var(--bg);
+  }
+  html[data-theme="neon"] .brand{color:#eafcff; text-shadow:0 0 14px rgba(0,229,255,.45)}
+  html[data-theme="neon"] .brand .dot{background:var(--red); box-shadow:0 0 0 4px rgba(0,229,255,.18), 0 0 12px rgba(0,229,255,.9)}
+  html[data-theme="neon"] .adm{color:#9df7ff; border-color:rgba(0,229,255,.45)}
+  html[data-theme="neon"] .kicker{color:#7df9ff}
+  html[data-theme="neon"] .card{background:linear-gradient(180deg,rgba(16,19,42,.90),rgba(10,12,26,.96)); border-color:var(--line)}
+  html[data-theme="neon"] details.acc{background:linear-gradient(180deg,rgba(16,19,42,.90),rgba(10,12,26,.96))}
+  html[data-theme="neon"] .btn{background:linear-gradient(135deg,#00e5ff,#6f7bff 55%,#ff5cf0); color:#050512; font-weight:900; box-shadow:0 10px 26px rgba(0,229,255,.20)}
+  html[data-theme="neon"] .btn.ghost{background:rgba(0,229,255,.06); border-color:rgba(0,229,255,.35); color:#dffbff}
+  html[data-theme="neon"] .nbox{border-color:rgba(255,92,240,.55); background:linear-gradient(135deg,rgba(255,92,240,.18),rgba(0,229,255,.10) 60%,rgba(255,255,255,.02))}
+  html[data-theme="neon"] .seg button.on{background:rgba(0,229,255,.12); border-color:rgba(0,229,255,.55)}
+  /* 🎨 테마 선택 카드 */
+  .themegrid{display:grid; grid-template-columns:1fr; gap:9px; margin-top:12px}
+  .themebtn{display:flex; align-items:center; gap:12px; width:100%; padding:12px 13px; border-radius:13px; cursor:pointer;
+    border:1px solid var(--line2); background:#0c0c0f; color:var(--fg); font-family:inherit; text-align:left}
+  .themebtn .sw{flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.14)}
+  .themebtn .tt{display:block; font-size:14px; font-weight:800}
+  .themebtn .td{display:block; font-size:11.5px; color:var(--muted2); margin-top:2px; line-height:1.4}
+  .themebtn .ck{margin-left:auto; flex:0 0 auto; font-size:11px; font-weight:800; color:var(--muted2)}
+  .themebtn.on{border-color:rgba(255,45,63,.55); background:rgba(255,45,63,.08)}
+  .themebtn.on .ck{color:#ff8b96}
+  .sw-default{background:linear-gradient(135deg,#1a1a1f,#ff2d3f)}
+  .sw-christmas{background:linear-gradient(135deg,#0c3b22,#e63b45 60%,#3ecf8e)}
+  .sw-neon{background:linear-gradient(135deg,#0a0a1f,#00e5ff 55%,#ff5cf0)}
+  /* 📂 지난 게임 기록 보관함 */
+  .hist{margin-top:10px}
+  .hist .hrow{padding:11px 13px; border-radius:12px; background:#0c0c0f; border:1px solid var(--line2)}
+  .hist .hrow + .hrow{margin-top:8px}
+  .hist .htop{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; font-weight:800}
+  .hist .hdate{font-size:11.5px; color:var(--muted2); font-weight:600}
+  .hist .hmeta{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.55; word-break:break-all}
+  .hist .hmeta b{color:#d5d5dd; font-weight:700}
+  .empty{font-size:12.5px; color:var(--muted2); margin:8px 0 0; line-height:1.6}
 </style>
 </head>
 <body>
@@ -202,6 +266,9 @@
     rouletteMsg: { type: "", text: "" },
     lastRoulette: "",
     reviveMsg: { type: "", text: "" },
+    // 🎨 관리자가 고른 테마 / 저장 중 표시
+    theme: "default",
+    themeMsg: { type: "", text: "" },
     // 접이식 카드 열림 상태(15초 폴링 후에도 유지)
     open: {}
   };
@@ -377,6 +444,7 @@
         if (!j || !j.ok) throw new Error("bad");
         if (j.server_now) S.offset = new Date(j.server_now).getTime() - Date.now();
         S.data = j; S.loadError = false;
+        applyTheme(j.game && j.game.theme);
         if (!S.rulesDirty) S.rules = rulesOf(j);
         if (!S.prizeModeDirty && j.game) S.prizeMode = j.game.prize_mode === "split" ? "split" : "single";
         if (!S.splitNoteDirty && j.game) S.splitNote = j.game.prize_split_note || "1등 70% · 2등 30%";
@@ -423,8 +491,12 @@
     var shields = Number((p && p.shield_count) || 0);
     var badge = shields > 0 ? '<span class="pill shieldp" title="보유 방패">🛡️×' + shields + '</span>' : '';
     var rank = p && p.final_rank ? (Number(p.final_rank) === 1 ? '<span class="pill win">🥇 1등</span>' : '<span class="pill win">🥈 2등</span>') : '';
+    var invited = Number((p && p.invited_count) || 0);
+    var iBadge = invited > 0
+      ? '<span class="pill" title="내 초대 링크로 참가한 친구 수">🤝×' + invited + (p && p.invite_shield_granted ? ' 🛡️' : '') + '</span>'
+      : '';
     return '<div class="pcell">' +
-      '<div class="prow"><span class="who"><span class="at">@</span>' + esc(p.username) + '</span>' + badge + rank + (right || '') + '</div>' +
+      '<div class="prow"><span class="who"><span class="at">@</span>' + esc(p.username) + '</span>' + badge + iBadge + rank + (right || '') + '</div>' +
       '<div class="pmeta">' +
       metaRow("전화", phoneVal ? fmtPhone(p) : "", phoneVal, "전화번호") +
       metaRow("복구코드", p.recovery_code || "", p.recovery_code || "", "복구 코드") +
@@ -596,6 +668,83 @@
       (m.text ? '<div class="rouletteRes" id="rouletteResult">' + esc(m.text) + '</div>' : '') +
       '<p class="rulehint">' + (d.game.status === "running" ? '탈락자가 없으면 부활은 꽝으로 처리되고, 생존자가 1명이면 즉시 탈락도 꽝이 됩니다.' : '게임 진행 중에만 돌릴 수 있습니다.') + '</p>' +
       '</section>';
+  }
+
+  /* ---------- 🎨 시즌 · 테마 ---------- */
+  // 관리자 사이트도 참가자 화면과 같은 테마를 미리 보여 준다(기본은 지금 디자인).
+  function applyTheme(theme) {
+    var t = theme === "christmas" || theme === "neon" ? theme : "default";
+    if (S.theme === t) return;
+    S.theme = t;
+    var el = document.documentElement;
+    if (t === "default") el.removeAttribute("data-theme");
+    else el.setAttribute("data-theme", t);
+  }
+
+  function themeOf(d) {
+    return d && d.game && (d.game.theme === "christmas" || d.game.theme === "neon") ? d.game.theme : "default";
+  }
+
+  var THEME_LABEL = { default: "기본 다크레드", christmas: "🎄 크리스마스", neon: "⚡ 형광 네온" };
+
+  function themeSummary(d) { return THEME_LABEL[themeOf(d)] || THEME_LABEL.default; }
+
+  function themeCard(d) {
+    var cur = themeOf(d);
+    var m = S.themeMsg || { type: "", text: "" };
+    var rows = [
+      ["default", "기본 다크레드", "지금까지의 기본 색감(검정·빨강)", "sw-default"],
+      ["christmas", "🎄 크리스마스", "진초록 배경 · 빨강·금색 포인트", "sw-christmas"],
+      ["neon", "⚡ 형광 네온", "검정 위 형광 시안·마젠타", "sw-neon"]
+    ];
+    return '<section class="card" id="themeCard">' +
+      '<p class="sub" style="margin:0">참가자 사이트와 이 관리자 화면에 <strong style="color:#fff">바로</strong> 적용됩니다. 모집 중·진행 중·종료 후 언제든 바꿀 수 있습니다.</p>' +
+      '<div class="themegrid">' + rows.map(function (r) {
+        var on = cur === r[0];
+        return '<button type="button" class="themebtn' + (on ? ' on' : '') + '" data-settheme="' + r[0] + '" aria-pressed="' + on + '">' +
+          '<span class="sw ' + r[3] + '" aria-hidden="true"></span>' +
+          '<span style="min-width:0"><span class="tt">' + r[1] + '</span><span class="td">' + r[2] + '</span></span>' +
+          '<span class="ck">' + (on ? '적용 중' : '선택') + '</span></button>';
+      }).join("") + '</div>' +
+      '<p class="rulehint">지금 테마: <strong style="color:#fff">' + esc(THEME_LABEL[cur]) + '</strong></p>' +
+      (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
+      '</section>';
+  }
+
+  /* ---------- 📂 지난 게임 기록 보관함 ---------- */
+  function historyOf(d) { return d && d.history ? d.history : []; }
+  function historyCount(d) {
+    if (d && typeof d.history_total === "number") return d.history_total;
+    return historyOf(d).length;
+  }
+
+  function historySummary(d) {
+    var n = historyCount(d);
+    if (!n) return "아직 지난 게임이 없습니다";
+    var last = historyOf(d)[0];
+    return n + "건 · 최근 우승 " + (last && last.winner_handle ? "@" + last.winner_handle : "-");
+  }
+
+  function historyCard(d) {
+    var rows = historyOf(d);
+    if (!rows.length) {
+      return '<section class="card" id="historyCard"><p class="empty" style="margin:0">아직 지난 게임 기록이 없습니다.<br>' +
+        '게임이 끝나고 <strong style="color:#fff">새 게임 시작하기(전체 초기화)</strong>를 누르면 그 판의 우승자·참가 인원·상금·지급 여부가 여기에 자동으로 남습니다.</p></section>';
+    }
+    return '<section class="card" id="historyCard"><div class="hist">' + rows.map(function (h) {
+      var paid = h.prize_mode === "split"
+        ? "1등 " + (h.winner_paid ? "지급 완료" : "미지급") + " · 2등 " + (h.runner_up_paid ? "지급 완료" : (h.runner_up_handle ? "미지급" : "-"))
+        : (h.winner_paid ? "지급 완료" : "미지급");
+      return '<div class="hrow">' +
+        '<div class="htop"><span>🏆 @' + esc(h.winner_handle || "-") + '</span>' +
+        (h.runner_up_handle ? '<span class="pill win">🥈 @' + esc(h.runner_up_handle) + '</span>' : '') +
+        '<span class="hdate" style="margin-left:auto">' + esc(kst(h.ended_at)) + '</span></div>' +
+        '<div class="hmeta"><b>' + Number(h.total_participants || 0) + '명 참가</b> · 상금 <b>' + esc(h.prize_text || "-") + '</b> · ' +
+        (h.prize_mode === "split" ? "1·2등 나누기" : "1등 독식") + '<br>상금 ' + esc(paid) + '</div>' +
+        '</div>';
+    }).join("") + '</div>' +
+    (historyCount(d) > rows.length ? '<p class="empty">최근 ' + rows.length + '건만 표시합니다(전체 ' + historyCount(d) + '건).</p>' : '') +
+    '</section>';
   }
 
   /* ---------- 👥 참가자 / 생존자 / 탈락자 목록 ---------- */
@@ -779,6 +928,7 @@
     html += acc("prize", "💰 상금 & 1·2등 분배", prizeSummary(d), prizeCard(d));
     html += acc("rules", "⚙️ 탈락 규칙", ruleSummary(rulesOf(d)), rulesCard(d));
     html += acc("limit", "⏳ 선착순 마감 인원", limitSummary(d), limitCard(d));
+    html += acc("theme", "🎨 시즌 · 테마", themeSummary(d), themeCard(d));
     if (d.game.status === "running") {
       html += acc("shield", "🛡️ 랜덤 생존 방패", shieldSummary(d), shieldCard(d));
       html += acc("roulette", "🎡 이벤트 룰렛", rouletteSummary(), rouletteCard(d));
@@ -797,6 +947,7 @@
         '<div class="kv"><span class="k">게임 종료</span><span class="v">' + esc(kst(d.game.ended_at)) + '</span></div></section>');
     }
     html += acc("log", "🕘 최근 탈락 · 부활 · 룰렛 기록", (d.events && d.events.length ? d.events.length + "건" : "기록 없음"), eventsCard(d));
+    html += acc("history", "📂 지난 게임 기록 보관함 (" + historyCount(d) + "건)", historySummary(d), historyCard(d));
     app.innerHTML = html;
     bind();
     tickCountdown();
@@ -856,6 +1007,9 @@
         S.prizeMsg = { type: "", text: "" };
         render();
       });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-settheme]"), function (b) {
+      b.addEventListener("click", function () { doSaveTheme(b.getAttribute("data-settheme")); });
     });
   }
 
@@ -1212,6 +1366,36 @@
     }).catch(function () {
       S.busy = false;
       S.reviveMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
+  /* ---------- 🎨 테마 저장 ---------- */
+  function doSaveTheme(theme) {
+    if (S.busy) return;
+    var t = theme === "christmas" || theme === "neon" ? theme : "default";
+    if (S.data && themeOf(S.data) === t) {
+      S.themeMsg = { type: "ok", text: "이미 '" + THEME_LABEL[t] + "' 테마가 적용되어 있습니다." };
+      render();
+      return;
+    }
+    S.busy = true;
+    S.themeMsg = { type: "", text: "" };
+    api("update-theme", { theme: t }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.themeMsg = { type: "ok", text: "'" + THEME_LABEL[t] + "' 테마로 바꿨습니다. 참가자 화면에도 바로 적용됩니다." };
+        S.actionError = ""; S.actionOk = "";
+        // 서버 응답으로 바로 칠하고(폴링 전에 미리 보기), 자세한 값은 load() 로 동기화
+        applyTheme(t);
+        showToast("'" + THEME_LABEL[t] + "' 테마 적용");
+      } else {
+        S.themeMsg = { type: "err", text: (j && j.message) || "테마를 저장하지 못했습니다." };
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.themeMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
       render();
     });
   }
