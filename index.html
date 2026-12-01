@@ -111,6 +111,17 @@
   .nbox .nt{font-size:13.5px; font-weight:700; color:#fff; line-height:1.5; word-break:keep-all}
   .ncard .kicker{margin:0}
   .ncount{font-size:11px; color:var(--muted2); font-weight:600; margin:8px 2px 0; text-align:right; font-variant-numeric:tabular-nums}
+  /* ---- 이번 판 상금 ---- */
+  .pbox{margin-top:12px; padding:12px 14px; border-radius:12px; background:rgba(224,165,38,.07); border:1px solid rgba(224,165,38,.38)}
+  .pbox .pk{font-size:10px; letter-spacing:.16em; font-weight:800; color:#ffd479; margin-bottom:3px}
+  .pbox .pv{font-size:16px; font-weight:800; color:#fff; line-height:1.45; word-break:break-word}
+  .toast{
+    position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translate(-50%,12px);
+    max-width:calc(100vw - 40px); padding:11px 16px; border-radius:12px; z-index:60;
+    background:#1c1c22; border:1px solid var(--line2); color:#fff; font-size:13px; font-weight:700;
+    box-shadow:0 12px 30px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .18s, transform .18s;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
   @media (max-width:380px){ .stats{grid-template-columns:1fr 1fr} }
 </style>
 </head>
@@ -121,8 +132,9 @@
     <div class="adm">ADMIN</div>
   </header>
   <main id="app" aria-live="polite"></main>
-  <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고르거나 결과를 바꿀 수 없습니다. 우승자의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.</footer>
+  <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고르거나 결과를 바꿀 수 없습니다(패자부활전은 서버가 무작위로 1명을 고릅니다). 우승자의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.</footer>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (function () {
   "use strict";
@@ -147,6 +159,11 @@
     noticeDirty: false,
     noticeFocus: false,
     noticeMsg: { type: "", text: "" },
+    prizeDraft: "",
+    prizeDirty: false,
+    prizeFocus: false,
+    prizeMsg: { type: "", text: "" },
+    reviveMsg: { type: "", text: "" },
     open: {}
   };
 
@@ -314,8 +331,8 @@
         if (j.server_now) S.offset = new Date(j.server_now).getTime() - Date.now();
         S.data = j; S.loadError = false;
         if (!S.rulesDirty) S.rules = rulesOf(j);
-        // 탈락 규칙 · 공지 입력 중에는 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
-        if (S.rulesFocus || S.noticeFocus) return;
+        // 탈락 규칙 · 공지 · 상금 입력 중에는 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
+        if (S.rulesFocus || S.noticeFocus || S.prizeFocus) return;
         render();
       })
       .catch(function () { S.loadError = true; render(); });
@@ -403,6 +420,57 @@
       '</section>';
   }
 
+  /* ---------- 💰 이번 판 상금 (모집 중·진행 중 모두 수정 가능) ---------- */
+  function prizeTextOf(d) {
+    var v = d && d.game ? d.game.prize_text : "";
+    return v ? String(v) : "5,000원";
+  }
+
+  function prizeCard(d) {
+    var cur = prizeTextOf(d);
+    var val = S.prizeDirty ? S.prizeDraft : cur;
+    var m = S.prizeMsg || { type: "", text: "" };
+    var running = d.game.status === "running";
+    return '<section class="card" id="prizeCard">' +
+      '<div class="row between"><div class="kicker" style="margin:0">💰 이번 판 상금</div>' +
+      (running ? '<span class="pill run">진행 중에도 수정 가능</span>' : '<span class="pill">모집 중 수정 가능</span>') + '</div>' +
+      '<p class="sub" style="margin-top:6px">참가자 화면의 게임 진행 방식·우승 안내·상금 수령 화면에 그대로 보입니다.</p>' +
+      '<div class="pbox"><div class="pk">지금 상금</div><div class="pv">' + esc(cur) + '</div></div>' +
+      '<label class="f" for="prizeInput" style="margin-top:12px">상금 내용 (1~40자)</label>' +
+      '<input id="prizeInput" value="' + esc(val) + '" maxlength="40" autocomplete="off" spellcheck="false" placeholder="예: 5,000원 · 아이스크림 2개" aria-label="이번 판 상금 내용">' +
+      '<div class="ncount" id="prizeCount">' + String(val).length + ' / 40</div>' +
+      '<button class="btn" id="prizeSave" style="margin-top:10px">상금 저장</button>' +
+      (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
+      '</section>';
+  }
+
+  /* ---------- 🔄 패자부활전 (진행 중일 때만 · 탈락자 0명이면 비활성) ---------- */
+  function reviveCard(d) {
+    if (d.game.status !== "running") return "";
+    var n = d.stats.eliminated;
+    return '<section class="card" id="reviveCard" style="border-color:rgba(255,45,63,.32)">' +
+      '<div class="row between"><div class="kicker" style="margin:0">🔄 패자부활전</div>' +
+      '<span class="pill' + (n ? ' run' : '') + '">탈락자 ' + n + '명</span></div>' +
+      '<p class="sub" style="margin-top:6px">탈락자 중 서버가 완전 랜덤으로 1명을 부활시킵니다. 누가 부활할지는 관리자도 고를 수 없습니다.</p>' +
+      '<button class="btn" id="reviveBtn" style="margin-top:14px"' + (n ? '' : ' disabled') + '>🔄 랜덤 1명 부활시키기</button>' +
+      '<p class="note" style="margin-top:8px">' + (n
+        ? '누르면 확인창이 뜨고, 부활한 @아이디가 알림으로 표시됩니다. 생존자·탈락자 수는 바로 다시 계산됩니다.'
+        : '지금은 탈락자가 없어 부활시킬 수 없습니다.') + '</p>' +
+      (S.actionError && n ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
+      (S.actionOk && n ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
+      (S.reviveMsg && S.reviveMsg.text ? '<div class="' + (S.reviveMsg.type === "ok" ? "ok" : "err") + '">' + esc(S.reviveMsg.text) + '</div>' : '') +
+      '</section>';
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.className = "toast show";
+    if (showToast._t) clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { t.className = "toast"; }, 3200);
+  }
+
   function headerCard(d) {
     var g = d.game;
     var rules = rulesOf(d);
@@ -483,10 +551,13 @@
 
   function eventsCard(d) {
     if (!d.events.length) return '';
-    return '<section class="card"><div class="h">최근 탈락 기록</div><ul class="list" style="margin-top:4px">' +
+    var mark = function (t) { return t === "winner" ? "🏆" : (t === "revived" ? "🔄" : "☠️"); };
+    var word = function (t) { return t === "winner" ? "우승" : (t === "revived" ? "패자부활전으로 부활" : "탈락"); };
+    return '<section class="card"><div class="h">최근 탈락 · 부활 기록</div><ul class="list" style="margin-top:4px">' +
       d.events.map(function (e) {
-        return '<li><span class="who" style="font-weight:600">' + (e.type === "winner" ? "🏆" : "☠️") + ' <span class="at">@</span>' + esc(e.username) +
-          ' <span style="color:var(--muted2);font-weight:500">' + (e.type === "winner" ? "우승" : "탈락") + '</span></span><span class="when">' + esc(kstShort(e.occurred_at)) + '</span></li>';
+        var revived = e.type === "revived";
+        return '<li' + (revived ? ' style="background:rgba(47,191,113,.06)"' : '') + '><span class="who" style="font-weight:600;color:' + (revived ? '#7ee2a6' : 'inherit') + '">' + mark(e.type) + ' <span class="at">@</span>' + esc(e.username) +
+          ' <span style="color:' + (revived ? '#7ee2a6' : 'var(--muted2)') + ';font-weight:500">' + word(e.type) + '</span></span><span class="when">' + esc(kstShort(e.occurred_at)) + '</span></li>';
       }).join("") + '</ul></section>';
   }
 
@@ -546,9 +617,10 @@
     var d = S.data;
     var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
     html += noticeCard(d);
+    html += prizeCard(d);
     html += headerCard(d);
     if (d.game.status === "recruiting") { html += recruitingCard(d); html += rulesCard(d); }
-    if (d.game.status === "running") { html += countdownCard(d); html += rulesCard(d); html += listsCard(d); html += eventsCard(d); }
+    if (d.game.status === "running") { html += countdownCard(d); html += rulesCard(d); html += listsCard(d); html += reviveCard(d); html += eventsCard(d); }
     if (d.game.status === "finished") { html += finishCard(d); html += resetCard(d); html += listsCard(d); html += eventsCard(d); }
     app.innerHTML = html;
     bind();
@@ -580,6 +652,10 @@
     if (ns) ns.addEventListener("click", function () { doUpdateNotice(false); });
     var nc = document.getElementById("noticeClear");
     if (nc) nc.addEventListener("click", function () { doUpdateNotice(true); });
+    var ps = document.getElementById("prizeSave");
+    if (ps) ps.addEventListener("click", doSavePrize);
+    var rv = document.getElementById("reviveBtn");
+    if (rv) rv.addEventListener("click", doRevive);
     Array.prototype.forEach.call(document.querySelectorAll("details[data-toggle]"), function (dt) {
       dt.addEventListener("toggle", function () { S.open[dt.getAttribute("data-toggle")] = dt.open; });
     });
@@ -767,6 +843,67 @@
     });
   }
 
+  /* ---------- 💰 상금 저장 · 🔄 패자부활전 ---------- */
+  function doSavePrize() {
+    if (S.busy) return;
+    var input = document.getElementById("prizeInput");
+    var raw = input ? input.value : S.prizeDraft;
+    var text = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+    S.prizeMsg = { type: "", text: "" };
+    if (!text) { S.prizeMsg = { type: "err", text: "상금 내용을 입력해 주세요." }; render(); return; }
+    if (text.length > 40) { S.prizeMsg = { type: "err", text: "상금 내용은 40자까지 입력할 수 있습니다." }; render(); return; }
+    S.busy = true;
+    var btn = document.getElementById("prizeSave");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
+    api("update-prize", { prize_text: text }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.prizeDirty = false;
+        S.prizeDraft = j.prize_text || text;
+        S.prizeMsg = { type: "ok", text: "상금을 '" + (j.prize_text || text) + "'로 저장했습니다. 참가자 화면에 바로 보입니다." };
+        S.actionError = ""; S.actionOk = "";
+        showToast("💰 상금을 '" + (j.prize_text || text) + "'로 바꿨습니다");
+      } else {
+        S.prizeMsg = { type: "err", text: (j && j.message) || "상금을 저장하지 못했습니다." };
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.prizeMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
+  function doRevive() {
+    if (S.busy) return;
+    var n = (S.data && S.data.stats) ? S.data.stats.eliminated : 0;
+    if (!n) return;
+    if (!confirm("탈락자 중 서버가 완전 랜덤으로 1명을 부활시킵니다. 진행할까요?")) return;
+    S.busy = true;
+    S.actionError = ""; S.actionOk = "";
+    S.reviveMsg = { type: "", text: "" };
+    var btn = document.getElementById("reviveBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "부활시키는 중…"; }
+    api("revive-random").then(function (j) {
+      S.busy = false;
+      if (j && j.ok && j.revived) {
+        var h = j.revived.instagram_handle || j.revived.username || "";
+        S.reviveMsg = { type: "ok", text: "🔄 @" + h + " 님을 부활시켰습니다. (생존 " + (j.alive == null ? "?" : j.alive) + "명 · 탈락 " + (j.eliminated == null ? "?" : j.eliminated) + "명)" };
+        S.actionError = ""; S.actionOk = "";
+        showToast("🔄 @" + h + " 님이 부활했습니다! (생존 " + (j.alive == null ? "?" : j.alive) + "명)");
+      } else {
+        S.reviveMsg = { type: "err", text: (j && j.message) || "패자부활전에 실패했습니다." };
+        S.actionError = ""; S.actionOk = "";
+        showToast("⚠️ " + S.reviveMsg.text);
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.reviveMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
   /* ---------- boot ---------- */
   // 규칙 설정 입력은 화면을 다시 그려도 유지되도록 문서 단위로 위임 처리(렌더와 무관하게 한 번만 붙임)
   (function bindRulesDelegation() {
@@ -815,6 +952,26 @@
     appEl.addEventListener("focusout", function (e) {
       if (!isNoticeInput(e.target)) return;
       setTimeout(function () { S.noticeFocus = isNoticeInput(document.activeElement); }, 0);
+    });
+  })();
+
+  // 상금 입력도 화면 다시 그리기와 무관하게 문서 단위로 한 번만 위임(폴링 중 draft·포커스 보존)
+  (function bindPrizeDelegation() {
+    function isPrizeInput(el) { return !!(el && el.id === "prizeInput"); }
+    var appEl = document.getElementById("app");
+    appEl.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || t.id !== "prizeInput") return;
+      S.prizeDraft = t.value;
+      S.prizeDirty = true;
+      S.prizeMsg = { type: "", text: "" };
+      var c = document.getElementById("prizeCount");
+      if (c) c.textContent = String(t.value).length + " / 40";
+    });
+    appEl.addEventListener("focusin", function (e) { if (isPrizeInput(e.target)) S.prizeFocus = true; });
+    appEl.addEventListener("focusout", function (e) {
+      if (!isPrizeInput(e.target)) return;
+      setTimeout(function () { S.prizeFocus = isPrizeInput(document.activeElement); }, 0);
     });
   })();
 
