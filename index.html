@@ -216,6 +216,10 @@
   .heroSched .k{font-size:10px; letter-spacing:.14em; font-weight:800; color:#ff8b96; display:block; margin-bottom:3px}
   .heroVisit{margin-top:9px; font-size:12.5px; color:var(--muted)}
   .heroVisit b{color:#fff; font-weight:800; font-variant-numeric:tabular-nums}
+  /* 새 빌드 안내(브라우저·GitHub Pages 캐시로 예전 화면이 남아 있을 때) + 빌드 표기 */
+  .verbar{position:fixed; left:12px; right:12px; bottom:12px; z-index:60; display:flex; align-items:center; gap:10px; justify-content:space-between; padding:11px 13px; border-radius:13px; background:#1b1b21; border:1px solid rgba(255,255,255,.18); box-shadow:0 10px 30px rgba(0,0,0,.55); font-size:12.5px; font-weight:700; color:#fff}
+  .verbar button{min-height:36px; padding:0 13px; border-radius:10px; border:0; background:var(--red); color:#fff; font-size:12.5px; font-weight:800}
+  .buildtag{margin-top:8px; font-size:10px; color:#5f5f6a; letter-spacing:.02em}
   .pill.visit{color:#c9dcff; border-color:rgba(86,156,255,.42); background:rgba(86,156,255,.12); font-variant-numeric:tabular-nums}
   .pill.visit.none{color:var(--muted2); border-color:var(--line2); background:transparent}
   .pill.run{color:#ffb3ba; border-color:rgba(255,45,63,.4); background:rgba(255,45,63,.08)}
@@ -240,13 +244,17 @@
     <div class="adm">ADMIN</div>
   </header>
   <main id="app" aria-live="polite"></main>
-  <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고를 수 없습니다(패자부활전·룰렛·방패 지급 대상은 서버가 무작위로 고릅니다). 우승자·2등의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.</footer>
+  <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고를 수 없습니다(패자부활전·룰렛·방패 지급 대상은 서버가 무작위로 고릅니다). 우승자·2등의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.
+    <div class="buildtag">빌드 <span id="buildTag">2026-12-02f</span></div>
+  </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (function () {
   "use strict";
   var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
+  // 배포본 식별 — 화면 아래에 표시하고, version.json 과 다르면 새로고침 안내를 띄운다.
+  var BUILD = "2026-12-02f";
   var K = "lastone.admin.v1";
 
   var S = {
@@ -781,7 +789,10 @@
   }
   function visitsLine(d) {
     return '<div class="heroVisit">👀 총 사이트 방문 <b>' + totalVisits(d) + '회</b>' +
-      ' · 접속한 참가자 <b>' + visitedCount(d) + '명</b> / ' + (d.stats.total || 0) + '명</div>';
+      ' · 접속한 참가자 <b>' + visitedCount(d) + '명</b> / ' + (d.stats.total || 0) + '명</div>' +
+      (totalVisits(d) > 0 && visitedCount(d) === 0
+        ? '<div class="heroVisit" style="font-size:11.5px">참가자별 방문은 그 참가자의 저장 정보(토큰)로 들어만 잡립니다. 인앱 브라우저·다른 기기에서 연 방문은 총 방문에만 올라가요.</div>'
+        : '');
   }
 
   /* ---------- 🛡️ 랜덤 생존 방패 ---------- */
@@ -1699,7 +1710,34 @@
     });
   })();
 
+  /* ---------- 🔄 새 빌드 안내(캐시로 예전 화면이 남아 있을 때) ---------- */
+  function showNewVersion(build) {
+    if (document.getElementById("verBar")) return;
+    var d = document.createElement("div");
+    d.id = "verBar";
+    d.className = "verbar";
+    d.innerHTML = '<span>🔄 새 버전이 나왔어요</span><button type="button" id="verReload">새로고침</button>';
+    document.body.appendChild(d);
+    var btn = document.getElementById("verReload");
+    if (btn) btn.addEventListener("click", function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set("v", build);
+        location.replace(u.toString());
+      } catch (e) { location.reload(); }
+    });
+  }
+  function checkBuild() {
+    fetch("version.json?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.build && j.build !== BUILD) showNewVersion(j.build); })
+      .catch(function () {});
+  }
+
   S.token = getTok();
+  var tag = document.getElementById("buildTag");
+  if (tag) tag.textContent = BUILD;
+  checkBuild();
   if (S.token) load(); else render();
   S.poll = setInterval(function () {
     if (document.hidden) return;
