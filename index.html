@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LAST ONE · 관리자</title>
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="theme-color" content="#08080a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0e11'/%3E%3Cpath d='M20 20h24v24H20z' fill='none' stroke='%23ff2d3f' stroke-width='5'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#08080a; --panel:#111114; --panel2:#16161a; --line:#26262c; --line2:#33333b;
+    --fg:#f4f4f6; --muted:#9a9aa4; --muted2:#6f6f79;
+    --red:#ff2d3f; --green:#2fbf71; --amber:#e0a526; --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Helvetica Neue",Arial,sans-serif; line-height:1.5; -webkit-font-smoothing:antialiased; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wrap{max-width:640px; margin:0 auto; padding:18px 16px 40px}
+  header.site{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 16px}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:.14em; font-size:18px}
+  .brand .dot{width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 0 4px rgba(255,45,63,.14)}
+  .brand .thin{color:var(--muted); font-weight:700}
+  .adm{font-size:11px; font-weight:800; letter-spacing:.18em; color:#ff8b96; border:1px solid rgba(255,45,63,.4); border-radius:99px; padding:4px 10px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px}
+  .card + .card{margin-top:12px}
+  .h{font-size:15px; font-weight:700; margin:0}
+  .kicker{font-size:11px; letter-spacing:.16em; color:var(--muted2); font-weight:700; margin-bottom:8px}
+  .sub{font-size:12.5px; color:var(--muted); margin:0}
+  .row{display:flex; align-items:center; gap:10px}
+  .between{justify-content:space-between}
+  .btn{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:50px; padding:0 18px; border-radius:13px; border:1px solid transparent; font-size:15px; font-weight:800; background:var(--red); color:#fff; cursor:pointer; font-family:inherit}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent; color:var(--fg); border-color:var(--line2); font-weight:700}
+  .btn.mini{min-height:36px; font-size:12.5px; border-radius:9px; padding:0 12px; width:auto}
+  .btn[disabled]{opacity:.5; cursor:default}
+  input{width:100%; min-height:52px; padding:0 15px; border-radius:13px; background:#0c0c0f; border:1px solid var(--line2); color:var(--fg); font-size:16px; font-family:inherit; outline:none}
+  input:focus{border-color:var(--red)}
+  label.f{display:block; font-size:12px; color:var(--muted); margin:0 0 6px; font-weight:600}
+  .err{font-size:12.5px; color:#ff7b88; margin-top:10px}
+  .ok{font-size:12.5px; color:#6ede9f; margin-top:10px}
+  .list{list-style:none; margin:0; padding:0}
+  .list li{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line)}
+  .list li:first-child{border-top:0}
+  .who{font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .who .at{color:var(--muted2); font-weight:500}
+  .pcell{display:flex; flex-direction:column; gap:4px; min-width:0; flex:1 1 auto}
+  .rc{display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:11.5px; color:var(--muted2); font-weight:600}
+  .rc b{color:#d5d5dd; font-weight:700; font-size:11.5px}
+  .paybox{background:#0c0c0f; border:1px solid var(--line2); border-radius:13px; padding:14px}
+  .when{font-size:11.5px; color:var(--muted2); white-space:nowrap}
+  .pill{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:99px; border:1px solid var(--line2); color:var(--muted); white-space:nowrap}
+  .pill.alive{color:#7ee2a6; border-color:rgba(47,191,113,.35); background:rgba(47,191,113,.07)}
+  .pill.out{color:#ff8b96; border-color:rgba(255,45,63,.35); background:rgba(255,45,63,.07)}
+  .pill.win{color:#ffd479; border-color:rgba(224,165,38,.4); background:rgba(224,165,38,.08)}
+  .pill.run{color:#ffb3ba; border-color:rgba(255,45,63,.4); background:rgba(255,45,63,.08)}
+  .count{font-variant-numeric:tabular-nums; font-size:clamp(32px,10vw,42px); font-weight:800; line-height:1.05}
+  .count .u{font-size:.42em; font-weight:700; color:var(--muted); margin:0 1px 0 3px; letter-spacing:0}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .stat{background:var(--panel2); border:1px solid var(--line); border-radius:13px; padding:12px 13px}
+  .stat .k{font-size:11.5px; color:var(--muted2); font-weight:600}
+  .stat .v{font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px}
+  .stat .v small{font-size:12px; font-weight:700; color:var(--muted); margin-left:2px}
+  .note{font-size:12px; color:var(--muted2); line-height:1.65}
+  .divider{height:1px; background:var(--line); margin:14px 0}
+  .claimbox{background:#0c0c0f; border:1px solid var(--line2); border-radius:12px; padding:14px}
+  .kv{display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:13.5px}
+  .kv .k{color:var(--muted)}
+  .kv .v{font-weight:700; text-align:right; word-break:break-all}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.04em}
+  .switch{display:flex; align-items:center; justify-content:space-between; gap:14px; background:var(--panel2); border:1px solid var(--line); border-radius:13px; padding:14px}
+  .toggle{position:relative; width:54px; height:30px; border-radius:99px; background:#2a2a31; border:1px solid var(--line2); cursor:pointer; flex:0 0 auto}
+  .toggle.on{background:rgba(47,191,113,.5); border-color:rgba(47,191,113,.6)}
+  .toggle i{position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:left .15s}
+  .toggle.on i{left:27px}
+  footer{margin-top:20px; padding-top:14px; border-top:1px solid var(--line); font-size:11px; color:var(--muted2); line-height:1.7}
+  .flash{background:rgba(255,45,63,.08); border:1px solid rgba(255,45,63,.35); color:#ffb3ba; border-radius:12px; padding:11px 13px; font-size:12.5px; margin-bottom:12px}
+  @media (max-width:380px){ .stats{grid-template-columns:1fr 1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <div class="brand"><span class="dot"></span>LAST<span class="thin">ONE</span></div>
+    <div class="adm">ADMIN</div>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고르거나 결과를 바꿀 수 없습니다. 우승자의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.</footer>
+</div>
+<script>
+(function () {
+  "use strict";
+  var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
+  var K = "lastone.admin.v1";
+
+  var S = {
+    token: "",
+    data: null,
+    offset: 0,
+    loginError: "",
+    actionError: "",
+    actionOk: "",
+    busy: false,
+    loadError: false,
+    tick: null,
+    poll: null
+  };
+
+  /* ---------- storage ---------- */
+  function readCookie(n) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + n.replace(/[.$?*|{}()\[\]\\\/\+^]/g, "\\$&") + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function setCookie(n, v, days) {
+    var exp = new Date(Date.now() + days * 864e5).toUTCString();
+    document.cookie = n + "=" + encodeURIComponent(v) + "; path=/; max-age=" + (days * 86400) + "; expires=" + exp + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  }
+  function delCookie(n) { document.cookie = n + "=; path=/; max-age=0; SameSite=Lax"; }
+  function getTok() {
+    var t = "";
+    try { t = localStorage.getItem(K) || ""; } catch (e) {}
+    return t || readCookie("lastone_admin");
+  }
+  function saveTok(t) {
+    try { localStorage.setItem(K, t); } catch (e) {}
+    setCookie("lastone_admin", t, 1);
+  }
+  function clearTok() {
+    try { localStorage.removeItem(K); } catch (e) {}
+    delCookie("lastone_admin");
+  }
+
+  /* ---------- helpers ---------- */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function kst(iso) {
+    if (!iso) return "-";
+    var d = new Date(iso); if (isNaN(d.getTime())) return "-";
+    var f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+    var p = {}; f.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    var h = parseInt(p.hour, 10);
+    return p.year + "년 " + p.month + "월 " + p.day + "일 " + (p.dayPeriod || (h < 12 ? "오전" : "오후")) + " " + (h % 12 === 0 ? 12 : h % 12) + "시 " + p.minute + "분";
+  }
+  function kstShort(iso) {
+    if (!iso) return "-";
+    var d = new Date(iso); if (isNaN(d.getTime())) return "-";
+    var f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+    var p = {}; f.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    var h = parseInt(p.hour, 10);
+    return p.month + "/" + p.day + " " + (p.dayPeriod || (h < 12 ? "오전" : "오후")) + " " + (h % 12 === 0 ? 12 : h % 12) + ":" + p.minute;
+  }
+  function nowServer() { return Date.now() + S.offset; }
+
+  function api(action, body) {
+    var opts = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ action: action }, body || {})) };
+    if (S.token) opts.headers["x-admin-token"] = S.token;
+    return fetch(API, opts).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: "bad_response" }; }).then(function (j) { j._status = r.status; return j; });
+    });
+  }
+
+  function load() {
+    return fetch(API + "?action=dashboard&_=" + Date.now(), { headers: S.token ? { "x-admin-token": S.token } : {}, cache: "no-store" })
+      .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); })
+      .then(function (j) {
+        if (j._status === 401 || (j && j.error === "unauthorized")) {
+          S.token = ""; clearTok(); S.data = null; S.loadError = false; render(); return;
+        }
+        if (!j || !j.ok) throw new Error("bad");
+        if (j.server_now) S.offset = new Date(j.server_now).getTime() - Date.now();
+        S.data = j; S.loadError = false;
+        render();
+      })
+      .catch(function () { S.loadError = true; render(); });
+  }
+
+  /* ---------- views ---------- */
+  function viewLogin() {
+    return '<section class="card" style="margin-top:22px">' +
+      '<div class="kicker">관리자 전용</div>' +
+      '<div class="h" style="font-size:18px">관리자 로그인</div>' +
+      '<p class="sub" style="margin-top:6px">비밀번호를 입력해야 게임 관리 화면에 접근할 수 있습니다.</p>' +
+      '<form id="loginForm" style="margin-top:16px">' +
+      '<label class="f" for="pw">관리자 비밀번호</label>' +
+      '<input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="관리자 비밀번호">' +
+      '<button class="btn" type="submit" style="margin-top:12px">로그인</button>' +
+      (S.loginError ? '<div class="err">' + esc(S.loginError) + '</div>' : '') +
+      '</form></section>';
+  }
+
+  function participantCell(p) {
+    var code = p.recovery_code
+      ? '<b class="mono">' + esc(p.recovery_code) + '</b>' +
+        '<button class="btn ghost mini" data-copy="' + esc(p.recovery_code) + '" aria-label="복구 코드 복사">복사</button>'
+      : '<b style="color:var(--muted2);font-weight:600">-</b>';
+    return '<div class="pcell"><span class="who"><span class="at">@</span>' + esc(p.username) + '</span>' +
+      '<span class="rc">복구코드 ' + code + '</span></div>';
+  }
+
+  function copyText(code) {
+    if (!code) return;
+    var done = function () { S.actionOk = "복구 코드 " + code + " 를 복사했습니다."; S.actionError = ""; render(); };
+    var fallback = function () {
+      var ta = document.createElement("textarea");
+      ta.value = code; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback);
+    else fallback();
+  }
+
+  function statusPill(g) {
+    if (g.status === "running") return '<span class="pill run">진행 중</span>';
+    if (g.status === "finished") return '<span class="pill win">종료</span>';
+    return '<span class="pill">모집 중</span>';
+  }
+
+  function headerCard(d) {
+    var g = d.game;
+    return '<section class="card"><div class="row between"><div class="kicker" style="margin:0">게임 상태</div>' + statusPill(g) + '</div>' +
+      '<div style="margin-top:10px">' +
+      (g.status === "recruiting" ? '<div style="font-size:20px;font-weight:800">참가자 모집 중</div><p class="note" style="margin-top:4px">참가자를 모으고 게임을 시작하세요. 시작하면 추가 참가와 삭제가 모두 잠깁니다.</p>' : '') +
+      (g.status === "running" ? '<div style="font-size:20px;font-weight:800">게임 진행 중</div><p class="note" style="margin-top:4px">서버가 10~60분마다 생존자 한 명을 자동으로 탈락시킵니다. 탈락자를 직접 고를 수 없습니다.</p>' : '') +
+      (g.status === "finished" ? '<div style="font-size:20px;font-weight:800">게임 종료</div><p class="note" style="margin-top:4px">최종 우승자가 결정되었습니다. 상금 지급 상태를 관리해 주세요.</p>' : '') +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="stats">' +
+      '<div class="stat"><div class="k">전체 참가자</div><div class="v">' + d.stats.total + '<small>명</small></div></div>' +
+      '<div class="stat"><div class="k">생존자</div><div class="v">' + d.stats.alive + '<small>명</small></div></div>' +
+      '<div class="stat"><div class="k">탈락자</div><div class="v">' + d.stats.eliminated + '<small>명</small></div></div>' +
+      '</div></section>';
+  }
+
+  function recruitingCard(d) {
+    var items = d.participants.map(function (p) {
+      return '<li>' + participantCell(p) +
+        '<span class="row" style="gap:8px"><span class="when">' + esc(kstShort(p.joined_at)) + '</span>' +
+        '<button class="btn ghost mini" data-del="' + esc(p.id) + '" data-name="' + esc(p.username) + '">삭제</button></span></li>';
+    }).join("");
+    return '<section class="card"><div class="row between"><div class="h">참가자 목록</div><div class="pill">' + d.stats.total + '명</div></div>' +
+      (d.stats.total ? '<ul class="list" style="margin-top:6px">' + items + '</ul>' : '<p class="note" style="margin:10px 0 0">아직 참가자가 없습니다. 참가자용 사이트 링크를 공유해 주세요.</p>') +
+      '<div class="divider"></div>' +
+      '<button class="btn" id="startBtn"' + (d.stats.total < 2 ? ' disabled' : '') + '>게임 시작</button>' +
+      '<p class="note" style="margin-top:8px">' + (d.stats.total < 2 ? '참가자가 2명 이상이어야 시작할 수 있습니다.' : '시작하면 10~60분마다 자동으로 탈락자가 발생합니다.') + '</p>' +
+      (d.stats.total ? '<button class="btn ghost" id="clearBtn" style="margin-top:10px">참가자 전체 정리</button>' : '') +
+      (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
+      (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
+      '</section>';
+  }
+
+  function countdownCard(d) {
+    var target = d.game.next_elimination_at ? new Date(d.game.next_elimination_at).getTime() : 0;
+    var left = Math.max(0, target - nowServer());
+    var h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
+    return '<section class="card" style="border-color:rgba(255,45,63,.35)">' +
+      '<div class="kicker" style="color:#ff8b96">다음 탈락 예정</div>' +
+      (left <= 0
+        ? '<div class="count">탈락 처리 중…</div>'
+        : '<div class="count"><span id="cdH">' + pad(h) + '</span><span class="u">시간</span> <span id="cdM">' + pad(m) + '</span><span class="u">분</span> <span id="cdS">' + pad(s) + '</span><span class="u">초</span></div>') +
+      '<p class="note" style="margin-top:8px">' + esc(kst(d.game.next_elimination_at)) + ' (KST)' + (d.game.last_interval_minutes ? ' · 이번 간격 ' + d.game.last_interval_minutes + '분' : '') + '</p>' +
+      '</section>';
+  }
+
+  function listsCard(d) {
+    var alive = d.participants.filter(function (p) { return p.status === "alive"; });
+    var out = d.participants.filter(function (p) { return p.status === "eliminated"; });
+    var win = d.participants.filter(function (p) { return p.status === "winner"; });
+    var html = '<section class="card"><div class="h">생존자 · 탈락자</div>';
+    html += '<div class="kicker" style="margin-top:12px">생존자 ' + (alive.length + win.length) + '명</div>';
+    html += (alive.length + win.length)
+      ? '<ul class="list">' + alive.concat(win).map(function (p) {
+          return '<li>' + participantCell(p) + (p.status === "winner" ? '<span class="pill win">🏆 우승</span>' : '<span class="pill alive">🟢 생존</span>') + '</li>';
+        }).join("") + '</ul>'
+      : '<p class="note" style="margin:6px 0 0">없음</p>';
+    html += '<div class="kicker" style="margin-top:14px">탈락자 ' + out.length + '명</div>';
+    html += out.length
+      ? '<ul class="list">' + out.map(function (p) {
+          return '<li>' + participantCell(p) + '<span class="when">' + esc(kst(p.eliminated_at)) + '</span></li>';
+        }).join("") + '</ul>'
+      : '<p class="note" style="margin:6px 0 0">아직 탈락자가 없습니다.</p>';
+    return html + '</section>';
+  }
+
+  function eventsCard(d) {
+    if (!d.events.length) return '';
+    return '<section class="card"><div class="h">최근 탈락 기록</div><ul class="list" style="margin-top:4px">' +
+      d.events.map(function (e) {
+        return '<li><span class="who" style="font-weight:600">' + (e.type === "winner" ? "🏆" : "☠️") + ' <span class="at">@</span>' + esc(e.username) +
+          ' <span style="color:var(--muted2);font-weight:500">' + (e.type === "winner" ? "우승" : "탈락") + '</span></span><span class="when">' + esc(kstShort(e.occurred_at)) + '</span></li>';
+      }).join("") + '</ul></section>';
+  }
+
+  function finishCard(d) {
+    var g = d.game;
+    return '<section class="card" style="border-color:rgba(224,165,38,.45)">' +
+      '<div class="kicker" style="color:#ffd479">최종 우승자</div>' +
+      '<div style="font-size:26px;font-weight:900;letter-spacing:-.02em"><span class="at" style="color:var(--muted2)">@</span>' + esc(g.winner_username || "-") + '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="kv"><span class="k">게임 시작</span><span class="v">' + esc(kst(g.started_at)) + '</span></div>' +
+      '<div class="kv"><span class="k">게임 종료</span><span class="v">' + esc(kst(g.ended_at)) + '</span></div>' +
+      '</section>' +
+      '<section class="card"><div class="kicker">상금 수령 정보 (관리자만 확인 가능)</div>' +
+      (d.claim
+        ? '<div class="claimbox"><div class="kv"><span class="k">실명</span><span class="v">' + esc(d.claim.real_name) + '</span></div>' +
+          '<div class="kv"><span class="k">은행</span><span class="v">' + esc(d.claim.bank_name) + '</span></div>' +
+          '<div class="kv"><span class="k">계좌번호</span><span class="v mono">' + esc(d.claim.account_number) + '</span></div>' +
+          '<div class="kv"><span class="k">제출 시각</span><span class="v">' + esc(kst(d.claim.submitted_at)) + '</span></div></div>'
+        : '<p class="note" style="margin:0">아직 우승자가 계좌 정보를 입력하지 않았습니다.</p>') +
+      '<div class="divider"></div>' +
+      '<div class="paybox"><div class="row between" style="gap:10px;align-items:flex-start">' +
+      '<div><div style="font-weight:700;font-size:14px">상금 지급 상태</div><div class="note">' +
+      (g.prize_paid ? '지급 완료' + (g.prize_paid_at ? ' · ' + esc(kst(g.prize_paid_at)) : '') : '아직 지급 전입니다. 실제로 송금한 뒤 아래 버튼을 눌러 주세요.') +
+      '</div></div>' +
+      (g.prize_paid ? '<span class="pill alive">지급 완료</span>' : '<span class="pill">지급 대기 중</span>') +
+      '</div>' +
+      (g.prize_paid
+        ? '<button class="btn ghost" id="unpayBtn" style="margin-top:12px">지급 완료 취소</button>'
+        : '<button class="btn" id="payBtn" style="margin-top:12px">상금 지급 완료 처리</button>') +
+      '</div>' +
+      '<p class="note" style="margin-top:8px">이 버튼을 누르기 전에는 참가자 화면에 <strong style="color:#fff">지급 대기 중</strong>으로만 보입니다.</p>' +
+      (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
+      (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
+      '</section>';
+  }
+
+  function resetCard(d) {
+    return '<section class="card" style="border-color:rgba(255,45,63,.45)">' +
+      '<div class="kicker" style="color:#ff8b96">다음 게임 준비</div>' +
+      '<div class="h">새 게임 시작하기</div>' +
+      '<p class="note" style="margin-top:6px">참가자·복구 코드·탈락 기록·계좌 정보를 <strong style="color:#fff">모두 지우고</strong> 깨끗한 <strong style="color:#fff">참가자 모집 중 · 0명</strong> 상태로 돌아갑니다. 되돌릴 수 없습니다.</p>' +
+      '<button class="btn" id="resetBtn" style="margin-top:12px">새 게임 시작하기 (전체 참가자 초기화)</button>' +
+      (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
+      (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
+      '</section>';
+  }
+
+  function render() {
+    var app = document.getElementById("app");
+    if (!S.token) { app.innerHTML = viewLogin(); bind(); return; }
+    if (!S.data) {
+      app.innerHTML = S.loadError
+        ? '<section class="card" style="margin-top:22px"><div class="h">연결하지 못했습니다</div><button class="btn ghost" id="retry" style="margin-top:12px">다시 시도</button><button class="btn ghost" id="logout2" style="margin-top:8px">로그아웃</button></section>'
+        : '<section class="card" style="margin-top:22px"><p class="note" style="margin:0">불러오는 중…</p></section>';
+      bind(); return;
+    }
+    var d = S.data;
+    var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
+    html += headerCard(d);
+    if (d.game.status === "recruiting") html += recruitingCard(d);
+    if (d.game.status === "running") { html += countdownCard(d); html += listsCard(d); html += eventsCard(d); }
+    if (d.game.status === "finished") { html += finishCard(d); html += resetCard(d); html += listsCard(d); html += eventsCard(d); }
+    app.innerHTML = html;
+    bind();
+    tickCountdown();
+  }
+
+  function bind() {
+    var lf = document.getElementById("loginForm");
+    if (lf) lf.addEventListener("submit", function (e) { e.preventDefault(); doLogin(); });
+    var lo = document.getElementById("logout");
+    if (lo) lo.addEventListener("click", doLogout);
+    var lo2 = document.getElementById("logout2");
+    if (lo2) lo2.addEventListener("click", doLogout);
+    var rt = document.getElementById("retry");
+    if (rt) rt.addEventListener("click", function () { S.loadError = false; load(); });
+    var sb = document.getElementById("startBtn");
+    if (sb) sb.addEventListener("click", doStart);
+    var cb = document.getElementById("clearBtn");
+    if (cb) cb.addEventListener("click", doClear);
+    var pt = document.getElementById("payBtn");
+    if (pt) pt.addEventListener("click", function () { doMarkPaid(true); });
+    var upt = document.getElementById("unpayBtn");
+    if (upt) upt.addEventListener("click", function () { doMarkPaid(false); });
+    var rb = document.getElementById("resetBtn");
+    if (rb) rb.addEventListener("click", doReset);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (b) {
+      b.addEventListener("click", function () { copyText(b.getAttribute("data-copy")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-del]"), function (b) {
+      b.addEventListener("click", function () { doDelete(b.getAttribute("data-del"), b.getAttribute("data-name")); });
+    });
+  }
+
+  function tickCountdown() {
+    if (S.tick) clearInterval(S.tick);
+    var d = S.data;
+    if (!d || d.game.status !== "running" || !d.game.next_elimination_at) return;
+    var target = new Date(d.game.next_elimination_at).getTime();
+    S.tick = setInterval(function () {
+      if (!document.getElementById("cdS")) return;
+      var left = Math.max(0, target - nowServer());
+      if (left <= 0) { clearInterval(S.tick); S.tick = null; load(); return; }
+      var h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
+      var e;
+      e = document.getElementById("cdH"); if (e) e.textContent = pad(h);
+      e = document.getElementById("cdM"); if (e) e.textContent = pad(m);
+      e = document.getElementById("cdS"); if (e) e.textContent = pad(s);
+    }, 1000);
+  }
+
+  /* ---------- actions ---------- */
+  function doLogin() {
+    var pw = document.getElementById("pw");
+    var v = pw ? pw.value : "";
+    S.loginError = "";
+    if (!v) { S.loginError = "비밀번호를 입력해 주세요."; render(); return; }
+    var btn = document.querySelector("#loginForm button");
+    if (btn) { btn.disabled = true; btn.textContent = "확인 중…"; }
+    api("login", { password: v }).then(function (j) {
+      if (j && j.ok && j.admin_token) {
+        S.token = j.admin_token; saveTok(j.admin_token);
+        S.loginError = ""; S.data = null;
+        return load();
+      }
+      S.loginError = (j && j.message) || "로그인에 실패했습니다.";
+      render();
+    }).catch(function () { S.loginError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  function doLogout() {
+    S.token = ""; clearTok(); S.data = null; S.actionError = ""; S.actionOk = "";
+    if (S.tick) clearInterval(S.tick);
+    render();
+  }
+
+  function afterAction(j, okMsg) {
+    if (j && j.ok) { S.actionOk = okMsg; S.actionError = ""; }
+    else { S.actionError = (j && j.message) || "처리에 실패했습니다."; S.actionOk = ""; }
+    return load();
+  }
+
+  function doStart() {
+    if (S.busy) return;
+    if (!confirm("게임을 시작하면 10~60분마다 자동으로 탈락자가 발생합니다. 게임을 시작하시겠습니까?")) return;
+    S.busy = true; S.actionError = ""; S.actionOk = "";
+    api("start").then(function (j) {
+      S.busy = false;
+      afterAction(j, j && j.ok ? "게임을 시작했습니다. 첫 탈락은 " + j.started.first_interval_minutes + "분 후입니다." : "");
+    }).catch(function () { S.busy = false; S.actionError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  function doClear() {
+    if (!confirm("모집 중인 참가자 " + S.data.stats.total + "명을 모두 삭제할까요? 되돌릴 수 없습니다.")) return;
+    api("clear-participants").then(function (j) { afterAction(j, j && j.ok ? "참가자 목록을 정리했습니다." : ""); })
+      .catch(function () { S.actionError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  function doDelete(id, name) {
+    if (!confirm("@" + name + " 참가자를 삭제할까요?")) return;
+    api("delete-participant", { participant_id: id }).then(function (j) { afterAction(j, j && j.ok ? "@" + name + " 참가자를 삭제했습니다." : ""); })
+      .catch(function () { S.actionError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  function doMarkPaid(paid) {
+    api("mark-paid", { prize_paid: paid }).then(function (j) {
+      afterAction(j, j && j.ok
+        ? (paid ? "상금 지급 완료로 처리했습니다. 참가자 화면에 '지급 완료' 배지가 표시됩니다." : "지급 완료 표시를 해제했습니다. 참가자 화면은 '지급 대기 중'으로 돌아갑니다.")
+        : "");
+    }).catch(function () { S.actionError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  function doReset() {
+    if (S.busy) return;
+    if (!confirm("모든 참가자와 게임 기록을 지우고 새 게임을 시작하시겠습니까?")) return;
+    S.busy = true; S.actionError = ""; S.actionOk = "";
+    api("reset-game").then(function (j) {
+      S.busy = false;
+      var n = j && j.deleted && typeof j.deleted.participants === "number" ? j.deleted.participants : null;
+      afterAction(j, j && j.ok ? "전체 초기화 완료. 참가자 " + (n === null ? "" : n + "명") + "·기록을 지우고 참가자 모집 중으로 돌아왔습니다." : "");
+    }).catch(function () { S.busy = false; S.actionError = "네트워크 오류가 발생했습니다."; render(); });
+  }
+
+  /* ---------- boot ---------- */
+  S.token = getTok();
+  if (S.token) load(); else render();
+  S.poll = setInterval(function () {
+    if (document.hidden) return;
+    if (S.token) load();
+  }, 15000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && S.token) load(); });
+})();
+</script>
+</body>
+</html>
