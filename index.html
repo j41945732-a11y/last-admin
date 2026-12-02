@@ -48,6 +48,8 @@
   .pcell{display:flex; flex-direction:column; gap:6px; min-width:0; flex:1 1 auto}
   .list li.pitem{flex-direction:column; align-items:stretch; gap:7px}
   .pcell .prow{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; flex-wrap:wrap}
+  /* 배지가 많아 줄이 바뀌어도 시각·삭제 버튼은 오른쪽 끝에 붙인다 */
+  .pcell .prow > .row, .pcell .prow > .when{margin-left:auto}
   .pmeta{display:flex; flex-direction:column; gap:5px}
   .pmeta .mrow{display:flex; align-items:center; gap:8px; min-width:0}
   .pmeta .mk{flex:0 0 46px; font-size:11px; color:var(--muted2); font-weight:600}
@@ -222,6 +224,12 @@
   .buildtag{margin-top:8px; font-size:10px; color:#5f5f6a; letter-spacing:.02em}
   .pill.visit{color:#c9dcff; border-color:rgba(86,156,255,.42); background:rgba(86,156,255,.12); font-variant-numeric:tabular-nums}
   .pill.visit.none{color:var(--muted2); border-color:var(--line2); background:transparent}
+  /* 🤝 초대 관계(누가 초대해서 들어왔는지 · 누구를 초대했는지) */
+  .pill.invitedby{color:#d9c4ff; border-color:rgba(150,110,255,.45); background:rgba(150,110,255,.12)}
+  .invnames{display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; row-gap:5px}
+  .invnames .pill{padding:2px 8px; font-size:11px; font-weight:700; color:#d5d5dd}
+  html[data-theme="christmas"] .pill.invitedby{color:#b7f7d3; border-color:rgba(62,207,142,.45); background:rgba(62,207,142,.12)}
+  html[data-theme="neon"] .pill.invitedby{color:#c8ccff; border-color:rgba(143,155,255,.5); background:rgba(143,155,255,.14)}
   .pill.run{color:#ffb3ba; border-color:rgba(255,45,63,.4); background:rgba(255,45,63,.08)}
   .schedbox{margin-top:12px; padding:12px 14px; border-radius:12px; background:rgba(255,45,63,.07); border:1px solid rgba(255,45,63,.36)}
   .schedbox .sk{font-size:10px; letter-spacing:.16em; font-weight:800; color:#ff8b96; margin-bottom:4px}
@@ -245,7 +253,7 @@
   </header>
   <main id="app" aria-live="polite"></main>
   <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고를 수 없습니다(패자부활전·룰렛·방패 지급 대상은 서버가 무작위로 고릅니다). 우승자·2등의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.
-    <div class="buildtag">빌드 <span id="buildTag">2026-12-02f</span></div>
+    <div class="buildtag">빌드 <span id="buildTag">2026-12-02h</span></div>
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -254,7 +262,7 @@
   "use strict";
   var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
   // 배포본 식별 — 화면 아래에 표시하고, version.json 과 다르면 새로고침 안내를 띄운다.
-  var BUILD = "2026-12-02g";
+  var BUILD = "2026-12-02h";
   var K = "lastone.admin.v1";
 
   var S = {
@@ -526,17 +534,60 @@
     var badge = shields > 0 ? '<span class="pill shieldp" title="보유 방패">🛡️×' + shields + '</span>' : '';
     var rank = p && p.final_rank ? (Number(p.final_rank) === 1 ? '<span class="pill win">🥇 1등</span>' : '<span class="pill win">🥈 2등</span>') : '';
     var invited = Number((p && p.invited_count) || 0);
+    var names = invitedNamesOf(p);
+    // 🤝 이 참가자를 초대한 사람(없으면 직접 들어온 것 → 배지도 만들지 않는다)
+    var inviter = inviterNameOf(p);
+    var byBadge = inviter
+      ? '<span class="pill invitedby" title="@' + esc(inviter) + ' 님의 초대 링크로 참가">🤝 @' + esc(inviter) + ' 초대</span>'
+      : '';
     var iBadge = invited > 0
-      ? '<span class="pill" title="내 초대 링크로 참가한 친구 수">🤝×' + invited + (p && p.invite_shield_granted ? ' 🛡️' : '') + '</span>'
+      ? '<span class="pill" title="내 초대 링크로 참가한 친구 ' + invited + '명' + (names.length ? ': @' + names.join(', @') : '') + '">🤝×' + invited + (p && p.invite_shield_granted ? ' 🛡️' : '') + '</span>'
+      : '';
+    var inviteRow = names.length
+      ? '<div class="mrow"><span class="mk">초대</span><span class="invnames">' +
+        names.map(function (n) { return '<span class="pill invname">@' + esc(n) + '</span>'; }).join("") +
+        (p && p.invite_shield_granted ? '<span class="pill shieldp" title="친구 2명 초대 달성으로 받은 방패">🛡️ 보너스</span>' : '') +
+        '</span></div>'
       : '';
     return '<div class="pcell">' +
-      '<div class="prow"><span class="who"><span class="at">@</span>' + esc(p.username) + '</span>' + badge + iBadge + rank + (right || '') + '</div>' +
+      '<div class="prow"><span class="who"><span class="at">@</span>' + esc(p.username) + '</span>' + byBadge + badge + iBadge + rank + (right || '') + '</div>' +
       '<div class="pmeta">' +
       metaRow("전화", phoneVal ? fmtPhone(p) : "", phoneVal, "전화번호") +
       metaRow("복구코드", p.recovery_code || "", p.recovery_code || "", "복구 코드") +
+      inviteRow +
       '<div class="mrow"><span class="mk">방문</span><span class="pill visit' +
         (Number((p && p.visit_count) || 0) > 0 ? '' : ' none') + '">👀 ' + esc(visitText(p)) + '</span></div>' +
       '</div></div>';
+  }
+
+  /* ---------- 🤝 초대 관계(누가 누구를 불렀는지) ---------- */
+  // 백엔드가 내려주는 invited_by_username / invited_usernames 를 먼저 쓰고,
+  // 그 값이 없으면 같은 참가자 목록에서 invited_by(uuid)로 직접 찾는다.
+  function participantById(id) {
+    var list = (S.data && S.data.participants) || [];
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+
+  function inviterNameOf(p) {
+    if (!p) return "";
+    if (p.invited_by_username) return String(p.invited_by_username);
+    if (!p.invited_by) return "";
+    var q = participantById(p.invited_by);
+    var name = q && (q.username || q.username_raw);
+    return name && name !== p.username ? String(name) : "";
+  }
+
+  function invitedNamesOf(p) {
+    if (!p) return [];
+    if (p.invited_usernames && p.invited_usernames.length) {
+      return p.invited_usernames.filter(function (n) { return !!n; }).map(String);
+    }
+    if (!p.id) return [];
+    var list = (S.data && S.data.participants) || [];
+    return list.filter(function (q) { return q && String(q.invited_by) === String(p.id); })
+      .map(function (q) { return String(q.username || q.username_raw || ""); })
+      .filter(function (n) { return !!n && n !== p.username; });
   }
 
   function copyText(code, label) {
