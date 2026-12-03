@@ -1171,7 +1171,7 @@
         var u = e.username ? '@' + esc(e.username) : '';
         var ico = "☠️", text = u + " 탈락", color = "inherit", bg = "";
         if (t === "winner") { ico = "🏆"; text = u + " 최종 우승"; color = "#ffd479"; }
-        else if (t === "rps") { ico = "✊✌️🖐️"; text = esc(e.note || "결승 가위바위보"); color = "#ffb3ba"; bg = "rgba(255,45,63,.06)"; }
+        else if (t === "rps") { ico = "⚔️"; text = esc(e.note || "결승 가위바위보"); color = "#ffb3ba"; bg = "rgba(255,45,63,.06)"; }
         else if (t === "revived") { ico = "🔄"; text = u + " 패자부활전으로 부활"; color = "#7ee2a6"; bg = "rgba(47,191,113,.06)"; }
         else if (t === "shield_granted") { ico = "🛡️"; text = u + " 방패 획득"; color = "#9ec8ff"; bg = "rgba(86,156,255,.06)"; }
         else if (t === "shield_blocked") { ico = "🛡️"; text = u + " 방패로 탈락 방어!"; color = "#9ec8ff"; bg = "rgba(86,156,255,.06)"; }
