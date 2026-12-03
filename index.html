@@ -399,7 +399,7 @@
   </header>
   <main id="app" aria-live="polite"></main>
   <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고를 수 없습니다(패자부활전·룰렛·방패 지급 대상은 서버가 무작위로 고릅니다). 우승자·2등의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.
-    <div class="buildtag">빌드 <span id="buildTag">2026-12-02i</span></div>
+    <div class="buildtag">빌드 <span id="buildTag">2026-12-03a</span></div>
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -408,7 +408,7 @@
   "use strict";
   var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
   // 배포본 식별 — 화면 아래에 표시하고, version.json 과 다르면 새로고침 안내를 띄운다.
-  var BUILD = "2026-12-02i";
+  var BUILD = "2026-12-03a";
   var K = "lastone.admin.v1";
 
   var S = {
@@ -1171,6 +1171,7 @@
         var u = e.username ? '@' + esc(e.username) : '';
         var ico = "☠️", text = u + " 탈락", color = "inherit", bg = "";
         if (t === "winner") { ico = "🏆"; text = u + " 최종 우승"; color = "#ffd479"; }
+        else if (t === "rps") { ico = "✊✌️🖐️"; text = esc(e.note || "결승 가위바위보"); color = "#ffb3ba"; bg = "rgba(255,45,63,.06)"; }
         else if (t === "revived") { ico = "🔄"; text = u + " 패자부활전으로 부활"; color = "#7ee2a6"; bg = "rgba(47,191,113,.06)"; }
         else if (t === "shield_granted") { ico = "🛡️"; text = u + " 방패 획득"; color = "#9ec8ff"; bg = "rgba(86,156,255,.06)"; }
         else if (t === "shield_blocked") { ico = "🛡️"; text = u + " 방패로 탈락 방어!"; color = "#9ec8ff"; bg = "rgba(86,156,255,.06)"; }
@@ -1251,13 +1252,23 @@
     }
 
     if (g.status === "running") {
-      var target = g.next_elimination_at ? new Date(g.next_elimination_at).getTime() : 0;
-      var left = Math.max(0, target - nowServer());
-      var h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
-      html += '<div class="heroCd" id="heroCd">' + (left <= 0
-        ? '탈락 처리 중…'
-        : '다음 탈락까지 <b><span id="cdH">' + pad(h) + '</span>:<span id="cdM">' + pad(m) + '</span>:<span id="cdS">' + pad(s) + '</span></b>') +
-        (g.next_elimination_at ? ' · ' + esc(kst(g.next_elimination_at)) + ' (KST)' : '') + '</div>';
+      var rpsInfo = rpsOf(d);
+      if (rpsInfo && rpsInfo.active) {
+        html += '<div class="heroCd" id="heroCd">✊✌️🖐️ 결승 가위바위보 ' +
+          (rpsInfo.round > 1 ? '재대결 ' + rpsInfo.round + '라운드' : '1라운드') + ' · ' +
+          (rpsInfo.phase === "locked"
+            ? '발표 대기 (' + rpsInfo.finalists.filter(function (f) { return f.picked; }).length + '/2 선택 완료)'
+            : '선택 대기 (' + rpsInfo.finalists.filter(function (f) { return f.picked; }).length + '/2 선택 완료)') +
+          (rpsInfo.reveal_at ? ' · ' + esc(kst(rpsInfo.reveal_at)) + ' 발표' : '') + '</div>';
+      } else {
+        var target = g.next_elimination_at ? new Date(g.next_elimination_at).getTime() : 0;
+        var left = Math.max(0, target - nowServer());
+        var h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
+        html += '<div class="heroCd" id="heroCd">' + (left <= 0
+          ? '탈락 처리 중…'
+          : '다음 탈락까지 <b><span id="cdH">' + pad(h) + '</span>:<span id="cdM">' + pad(m) + '</span>:<span id="cdS">' + pad(s) + '</span></b>') +
+          (g.next_elimination_at ? ' · ' + esc(kst(g.next_elimination_at)) + ' (KST)' : '') + '</div>';
+      }
     }
 
     html += '<div class="divider"></div>' +
@@ -1299,6 +1310,71 @@
     showToast._t = setTimeout(function () { t.className = "toast"; }, 3200);
   }
 
+  /* ---------- ✊✌️🖐️ 결승 가위바위보 (2026-12-03a) ---------- */
+  //  관리자에게도 발표 전에는 '냈는지/언제 냈는지'만 보여 준다(고른 패는 발표 뒤 결과 문구에만).
+  function rpsOf(d) { return (d && d.rps) ? d.rps : null; }
+
+  function rpsSummary(d) {
+    var r = rpsOf(d);
+    if (!r) return "진행 전";
+    if (d.game.status === "finished") return r.last_result ? "종료" : "진행 전";
+    if (!r.active) return "진행 전";
+    return (r.round > 1 ? "재대결 " + r.round + "라운드" : "1라운드") + " · " +
+      (r.phase === "locked" ? "발표 대기" : "선택 대기") +
+      (r.tie ? " · 비김" : "");
+  }
+
+  function rpsCard(d) {
+    var r = rpsOf(d);
+    if (!r) return '<section class="card"><p class="note" style="margin:0">가위바위보 정보가 없습니다.</p></section>';
+    var live = d.game.status === "running" && r.active;
+    var html = '<section class="card" id="rpsCard">';
+
+    if (!live) {
+      html += '<p class="sub" style="margin:0">' + (d.game.status === "finished"
+        ? '결승 가위바위보로 끝난 판입니다. 결과만 기록합니다.'
+        : '진행 중에 생존자가 정확히 2명이 되면 자동으로 결승 가위바위보로 전환됩니다.') + '</p>';
+    } else {
+      html += '<div class="row between"><div class="kicker" style="margin:0">진행 상황</div>' +
+        '<span class="pill ' + (r.phase === "locked" ? 'alive' : '') + '">' +
+        (r.phase === "locked" ? "발표 대기" : "선택 대기") + '</span></div>' +
+        '<div class="kv" style="margin-top:8px"><span class="k">라운드</span><span class="v">' +
+        r.round + '라운드' + (r.round > 1 ? ' (재대결 · 발표 ' + r.reveal_minutes + '분)' : ' (발표 30분)') + '</span></div>' +
+        '<div class="kv"><span class="k">선택 완료</span><span class="v">' +
+        r.finalists.filter(function (f) { return f.picked; }).length + ' / ' + r.finalists.length + '명</span></div>';
+
+      if (r.phase === "locked" && r.reveal_at) {
+        html += '<div class="kv"><span class="k">발표 예정</span><span class="v">' + esc(kst(r.reveal_at)) + '</span></div>' +
+          '<div class="kv"><span class="k">결과 발표까지</span><span class="v" style="font-variant-numeric:tabular-nums">' +
+          '<span id="rpsCdM">--</span>분 <span id="rpsCdS">--</span>초</span></div>';
+      }
+      if (r.tie && r.last_result) {
+        html += '<p class="rulehint" style="margin-top:8px">🤝 ' + esc(r.last_result) + ' → 두 사람이 다시 선택하면 ' + r.reveal_minutes + '분 뒤 발표합니다.</p>';
+      }
+
+      html += '<div class="divider"></div><div class="k" style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.1em">결승 진출자</div>';
+      html += r.finalists.map(function (f) {
+        return '<div class="payrow" style="margin-top:10px">' +
+          '<div class="paywho"><span>🟢</span><span>@' + esc(f.username || '-') + '</span>' +
+          (f.picked ? '<span class="pill alive">선택 완료</span>' : '<span class="pill">선택 대기</span>') + '</div>' +
+          '<div class="paymeta">' + (f.picked
+            ? '완료 시각 ' + esc(kst(f.picked_at))
+            : '아직 고르지 않았습니다.') +
+          (Number(f.shield_count || 0) > 0 ? ' · 🛡️ 방패 ' + Number(f.shield_count) + ' (결승에는 영향 없음)' : '') +
+          '</div></div>';
+      }).join("");
+
+      html += '<p class="rulehint" style="margin-top:10px">고른 패는 발표 전까지 서버가 숨깁니다(운영자 화면에도 나오지 않음). 발표 뒤 결과는 아래 기록에 남습니다.</p>';
+    }
+
+    if (r.last_result) {
+      html += '<div class="divider"></div><div class="kv"><span class="k">마지막 결과</span><span class="v">' + esc(r.last_result) + '</span></div>' +
+        (r.last_revealed_at ? '<div class="kv"><span class="k">발표 시각</span><span class="v">' + esc(kst(r.last_revealed_at)) + '</span></div>' : '');
+    }
+    html += '</section>';
+    return html;
+  }
+
   function render() {
     var app = document.getElementById("app");
     if (!S.token) { app.innerHTML = viewLogin(); bind(); return; }
@@ -1318,8 +1394,12 @@
     html += acc("limit", "⏳ 선착순 마감 인원", limitSummary(d), limitCard(d));
     html += acc("theme", "🎨 시즌 · 테마", themeSummary(d), themeCard(d));
     if (d.game.status === "running") {
+      html += acc("rps", "✊✌️🖐️ 결승 가위바위보", rpsSummary(d), rpsCard(d));
       html += acc("shield", "🛡️ 랜덤 생존 방패", shieldSummary(d), shieldCard(d));
       html += acc("roulette", "🎡 이벤트 룰렛", rouletteSummary(), rouletteCard(d));
+    }
+    if (d.game.status === "finished" && rpsOf(d) && rpsOf(d).last_result) {
+      html += acc("rps", "✊✌️🖐️ 결승 가위바위보 결과", rpsSummary(d), rpsCard(d));
     }
     if (d.game.status === "recruiting") {
       html += acc("rec", "👥 참가자 목록", d.stats.total + "명 · 👀 총 " + totalVisits(d) + "회", participantsCard(d));
@@ -1408,9 +1488,18 @@
   function tickCountdown() {
     if (S.tick) clearInterval(S.tick);
     var d = S.data;
-    if (!d || d.game.status !== "running" || !d.game.next_elimination_at) return;
-    var target = new Date(d.game.next_elimination_at).getTime();
+    if (!d || d.game.status !== "running") return;
+    var rpsTarget = (d.rps && d.rps.active && d.rps.reveal_at) ? new Date(d.rps.reveal_at).getTime() : 0;
+    var target = d.game.next_elimination_at ? new Date(d.game.next_elimination_at).getTime() : 0;
+    if (!target && !rpsTarget) return;
     S.tick = setInterval(function () {
+      // ✊✌️🖐️ 결과 발표까지 (분:초)
+      if (rpsTarget && document.getElementById("rpsCdM")) {
+        var leftR = Math.max(0, rpsTarget - nowServer());
+        if (leftR <= 0) { clearInterval(S.tick); S.tick = null; load(); return; }
+        var em = document.getElementById("rpsCdM"); if (em) em.textContent = Math.floor(leftR / 60000);
+        var es = document.getElementById("rpsCdS"); if (es) es.textContent = pad(Math.floor((leftR % 60000) / 1000));
+      }
       if (!document.getElementById("cdS")) return;
       var left = Math.max(0, target - nowServer());
       if (left <= 0) { clearInterval(S.tick); S.tick = null; load(); return; }
