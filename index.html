@@ -1242,7 +1242,9 @@
       '<p class="note" style="margin-top:4px">' + (g.status === "recruiting"
         ? '참가자를 모은 뒤 게임을 시작하세요. 시작하면 추가 참가와 삭제가 모두 잠깁니다.'
         : (g.status === "running"
-          ? '서버가 ' + esc(ruleSummary(rules)) + ' 규칙으로 자동 처리합니다. 탈락자를 직접 고를 수 없습니다.'
+          ? ((d.rps && d.rps.active)
+            ? '✊✌️🖐️ 생존자 2명 결승 가위바위보로 진행 중입니다. 랜덤 자동 탈락은 멈춰 있습니다.'
+            : '서버가 ' + esc(ruleSummary(rules)) + ' 규칙으로 자동 처리합니다. 탈락자를 직접 고를 수 없습니다.')
           : '최종 결과가 확정되었습니다. 상금 지급 상태를 관리해 주세요.')) + '</p>';
 
     if (g.scheduled_start_at) {
