@@ -399,7 +399,7 @@
   </header>
   <main id="app" aria-live="polite"></main>
   <footer>관리자 화면입니다. 게임이 시작된 뒤에는 탈락자를 임의로 고를 수 없습니다(패자부활전·룰렛·방패 지급 대상은 서버가 무작위로 고릅니다). 우승자·2등의 계좌 정보는 상금 지급 목적으로만 확인해 주세요.
-    <div class="buildtag">빌드 <span id="buildTag">2026-12-03a</span></div>
+    <div class="buildtag">빌드 <span id="buildTag">2026-12-04a</span></div>
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -408,7 +408,7 @@
   "use strict";
   var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
   // 배포본 식별 — 화면 아래에 표시하고, version.json 과 다르면 새로고침 안내를 띄운다.
-  var BUILD = "2026-12-03a";
+  var BUILD = "2026-12-04a";
   var K = "lastone.admin.v1";
 
   var S = {
@@ -456,6 +456,15 @@
     // 🎨 관리자가 고른 테마 / 저장 중 표시
     theme: "default",
     themeMsg: { type: "", text: "" },
+    // 💰 참가비 · 입금 계좌 (2026-12-04a)
+    feeDraft: "", feeDirty: false, feeFocus: false,
+    bankDraft: "", bankDirty: false, bankFocus: false,
+    accDraft: "", accDirty: false, accFocus: false,
+    holderDraft: "", holderDirty: false, holderFocus: false,
+    noteDraft: "", noteDirty: false, noteFocus: false,
+    payMsg: { type: "", text: "" },
+    // 💰 참가자 목록 입금 필터: all | pending | approved
+    payFilter: "all",
     // 접이식 카드 열림 상태(15초 폴링 후에도 유지)
     open: {}
   };
@@ -637,8 +646,15 @@
         if (!S.splitNoteDirty && j.game) S.splitNote = j.game.prize_split_note || "1등 70% · 2등 30%";
         if (!S.limitDirty) S.limitDraft = j.game && j.game.max_participants != null ? String(j.game.max_participants) : "";
         if (!S.schedDirty) S.schedDraft = isoToLocal(j.game && j.game.scheduled_start_at);
+        // 💰 참가비·입금 계좌: 저장 전 입력값이 있으면 그대로 둔다.
+        if (!S.feeDirty && j.game) S.feeDraft = j.game.entry_fee_text || "500원";
+        if (!S.bankDirty && j.game) S.bankDraft = j.game.payment_bank || "";
+        if (!S.accDirty && j.game) S.accDraft = j.game.payment_account || "";
+        if (!S.holderDirty && j.game) S.holderDraft = j.game.payment_holder || "";
+        if (!S.noteDirty && j.game) S.noteDraft = j.game.payment_note || "";
         // 입력 중인 칸이 있으면 화면을 다시 그리지 않는다(입력값·커서가 날아가지 않도록)
-        if (S.rulesFocus || S.noticeFocus || S.prizeFocus || S.splitNoteFocus || S.limitFocus || S.schedFocus) return;
+        if (S.rulesFocus || S.noticeFocus || S.prizeFocus || S.splitNoteFocus || S.limitFocus || S.schedFocus ||
+          S.feeFocus || S.bankFocus || S.accFocus || S.holderFocus || S.noteFocus) return;
         render();
       })
       .catch(function () { S.loadError = true; render(); });
@@ -829,6 +845,70 @@
           '<p class="rulehint">마지막 2명이 1등·2등이 되고, 2등도 계좌를 입력해 상금을 받습니다.</p>'
         : '<p class="rulehint">마지막까지 살아남은 1명이 상금 전부를 받습니다. 2등은 계좌를 입력하지 않습니다.</p>') +
       '<button class="btn" id="prizeSave" style="margin-top:14px">상금 저장</button>' +
+      (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
+      '</section>';
+  }
+
+  /* ---------- 💰 참가비 · 입금 계좌 (2026-12-04a) ---------- */
+  // 참가자 사이트(last-one)의 참가 안내·입금 대기 카드에 그대로 나간다.
+  function feeTextOf(d) {
+    var v = d && d.game ? d.game.entry_fee_text : "";
+    return v ? String(v) : "500원";
+  }
+
+  function payOf(d) {
+    var g = (d && d.game) || {};
+    return {
+      fee: feeTextOf(d),
+      bank: g.payment_bank ? String(g.payment_bank) : "",
+      account: g.payment_account ? String(g.payment_account) : "",
+      holder: g.payment_holder ? String(g.payment_holder) : "",
+      note: g.payment_note ? String(g.payment_note) : ""
+    };
+  }
+
+  function pendingOf(d) {
+    if (d && d.stats && typeof d.stats.pending === "number") return Number(d.stats.pending);
+    return (d && d.participants ? d.participants.filter(function (p) { return p.payment_status === "pending"; }).length : 0);
+  }
+
+  function approvedOf(d) {
+    if (d && d.stats && typeof d.stats.approved === "number") return Number(d.stats.approved);
+    return (d && d.participants ? d.participants.filter(function (p) { return p.payment_status !== "pending"; }).length : 0);
+  }
+
+  function paySummary(d) {
+    var p = payOf(d);
+    return p.fee + (p.account ? " · " + (p.bank ? p.bank + " " : "") + p.account : " · 계좌 미등록") +
+      (pendingOf(d) > 0 ? " · ⏳ 대기 " + pendingOf(d) + "명" : "");
+  }
+
+  function payCard(d) {
+    var p = payOf(d);
+    var m = S.payMsg || { type: "", text: "" };
+    var fee = S.feeDirty ? S.feeDraft : p.fee;
+    var bank = S.bankDirty ? S.bankDraft : p.bank;
+    var acc = S.accDirty ? S.accDraft : p.account;
+    var holder = S.holderDirty ? S.holderDraft : p.holder;
+    var note = S.noteDirty ? S.noteDraft : p.note;
+    return '<section class="card" id="payCard">' +
+      '<div class="row between"><div class="kicker" style="margin:0">💰 참가비 · 입금 계좌</div>' +
+      (p.account ? '<span class="pill alive">참가자 화면에 안내 중</span>' : '<span class="pill">계좌 미등록</span>') + '</div>' +
+      '<p class="sub" style="margin-top:6px">참가자가 참가 신청을 하면 <strong style="color:var(--strong)">입금 대기</strong> 상태가 되고, 아래 계좌로 참가비를 입금하면 관리자가 <strong style="color:var(--strong)">입금 확인</strong>을 눌러 참가를 확정합니다.</p>' +
+      '<div class="pbox"><div class="pk">지금 참가비</div><div class="pv">' + esc(p.fee) + '</div></div>' +
+      '<label class="f" for="feeInput" style="margin-top:12px">참가비 (1~20자)</label>' +
+      '<input id="feeInput" value="' + esc(fee) + '" maxlength="20" autocomplete="off" spellcheck="false" placeholder="예: 500원" aria-label="참가비">' +
+      '<label class="f" for="bankInput" style="margin-top:12px">은행</label>' +
+      '<input id="bankInput" value="' + esc(bank) + '" maxlength="20" autocomplete="off" spellcheck="false" placeholder="예: 농협" aria-label="입금 은행">' +
+      '<label class="f" for="accInput" style="margin-top:12px">계좌번호 (숫자·- 만)</label>' +
+      '<input id="accInput" value="' + esc(acc) + '" maxlength="25" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 352-2152-7510-23" aria-label="입금 계좌번호">' +
+      '<label class="f" for="holderInput" style="margin-top:12px">예금주 (선택)</label>' +
+      '<input id="holderInput" value="' + esc(holder) + '" maxlength="20" autocomplete="off" spellcheck="false" placeholder="예: 강석" aria-label="예금주">' +
+      '<label class="f" for="noteInput" style="margin-top:12px">입금 안내 문구 (선택, 최대 300자)</label>' +
+      '<textarea id="noteInput" maxlength="300" rows="3" autocomplete="off" spellcheck="false" placeholder="예: 입금자명은 인스타그램 아이디와 같게 해 주세요." aria-label="입금 안내 문구" style="width:100%;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2);color:var(--text);font:inherit;line-height:1.5;resize:vertical">' + esc(note) + '</textarea>' +
+      '<div class="ncount" id="noteCount">' + String(note).length + ' / 300</div>' +
+      '<button class="btn" id="paySave" style="margin-top:14px">참가비 · 입금 계좌 저장</button>' +
+      '<p class="rulehint">참가자 화면에는 <strong style="color:var(--strong)">계좌번호 복사</strong> 버튼도 같이 나갑니다.</p>' +
       (m.text ? '<div class="' + (m.type === "ok" ? "ok" : "err") + '">' + esc(m.text) + '</div>' : '') +
       '</section>';
   }
@@ -1127,18 +1207,42 @@
 
   /* ---------- 👥 참가자 / 생존자 / 탈락자 목록 ---------- */
   function participantsCard(d) {
-    var items = d.participants.map(function (p) {
+    var all = d.participants || [];
+    var pendingN = pendingOf(d);
+    var approvedN = d.stats.total != null ? (all.length - pendingN) : approvedOf(d);
+    var filter = S.payFilter || "all";
+    var rows = all.filter(function (p) {
+      if (filter === "pending") return p.payment_status === "pending";
+      if (filter === "approved") return p.payment_status !== "pending";
+      return true;
+    });
+    var chips = '<div class="rc" style="margin-bottom:10px">' +
+      '<button class="btn mini' + (filter === "all" ? '' : ' ghost') + '" data-payfilter="all">전체 ' + all.length + '명</button>' +
+      '<button class="btn mini' + (filter === "pending" ? '' : ' ghost') + '" data-payfilter="pending">⏳ 입금 대기 ' + pendingN + '명</button>' +
+      '<button class="btn mini' + (filter === "approved" ? '' : ' ghost') + '" data-payfilter="approved">✅ 입금 확인 ' + approvedN + '명</button>' +
+      '</div>';
+    var items = rows.map(function (p) {
+      var pend = p.payment_status === "pending";
+      var payPill = pend ? '<span class="pill wait">⏳ 입금 대기</span>' : '<span class="pill alive">✅ 입금 확인</span>';
+      var act = pend
+        ? '<button class="btn mini" data-approve="' + esc(p.id) + '" data-user="' + esc(p.username) + '">입금 확인</button>'
+        : (d.game.status === "recruiting" && p.status !== "alive" && p.status !== "winner"
+          ? '<button class="btn ghost mini" data-approve="' + esc(p.id) + '" data-user="' + esc(p.username) + '" data-approve-to="pending">확인 취소</button>'
+          : '');
       return '<li class="pitem">' + participantCell(p,
-        '<span class="row" style="gap:8px"><span class="when">' + esc(kstShort(p.joined_at)) + '</span>' +
+        '<span class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">' + payPill + act +
+        '<span class="when">' + esc(kstShort(p.joined_at)) + '</span>' +
         '<button class="btn ghost mini" data-del="' + esc(p.id) + '" data-name="' + esc(p.username) + '">삭제</button></span>') + '</li>';
     }).join("");
     return '<section class="card" id="participantsCard">' +
       '<div class="row between" style="margin-bottom:10px"><span class="kicker" style="margin:0">👀 방문 현황</span>' +
       '<span class="pill visit">' + esc(visitSummary(d)) + '</span></div>' +
-      (d.stats.total
-        ? '<ul class="list">' + items + '</ul>'
+      (all.length ? chips : '') +
+      (all.length
+        ? (rows.length ? '<ul class="list">' + items + '</ul>' : '<p class="note" style="margin:0">이 필터에 해당하는 참가자가 없습니다.</p>')
         : '<p class="note" style="margin:0">아직 참가자가 없습니다. 참가자용 사이트 링크를 공유해 주세요.</p>') +
-      (d.stats.total ? '<button class="btn ghost" id="clearBtn" style="margin-top:12px">참가자 전체 정리</button>' : '') +
+      (all.length ? '<button class="btn ghost" id="clearBtn" style="margin-top:12px">참가자 전체 정리</button>' : '') +
+      '<p class="rulehint">⏳ 입금 대기 참가자는 아직 게임에 포함되지 않습니다. 입금을 확인한 뒤 <strong style="color:var(--strong)">입금 확인</strong>을 누르면 참가 확정됩니다.</p>' +
       (S.actionError ? '<div class="err">' + esc(S.actionError) + '</div>' : '') +
       (S.actionOk ? '<div class="ok">' + esc(S.actionOk) + '</div>' : '') +
       '</section>';
@@ -1281,12 +1385,15 @@
       '</div>' +
       '<div class="heroRules">⚙️ ' + esc(ruleSummary(rules)) + ' · 🏆 ' + esc(prizeTextOf(d)) + (prizeModeOf(d) === "split" ? ' (1·2등 나누기)' : ' (1등 독식)') +
       (limitOf(d) != null ? ' · ⏳ 선착순 ' + limitOf(d) + '명' : '') + '</div>' +
+      '<div class="heroRules">💰 참가비 ' + esc(feeTextOf(d)) + ' · ✅ 입금 확인 ' + approvedOf(d) + '명' +
+      (pendingOf(d) > 0 ? ' · ⏳ 입금 대기 ' + pendingOf(d) + '명' : '') + '</div>' +
       visitsLine(d);
 
     html += '<div class="heroActions" id="heroActions">';
     if (g.status === "recruiting") {
-      html += '<button class="btn" id="startBtn"' + (d.stats.total < 2 ? ' disabled' : '') + '>게임 시작</button>' +
-        (d.stats.total < 2 ? '<p class="rulehint" style="margin:0">참가자가 2명 이상이어야 시작할 수 있습니다.</p>' : '');
+      html += '<button class="btn" id="startBtn"' + (approvedOf(d) < 2 ? ' disabled' : '') + '>게임 시작</button>' +
+        (approvedOf(d) < 2 ? '<p class="rulehint" style="margin:0">입금 확인된 참가자가 2명 이상이어야 시작할 수 있습니다.' +
+          (pendingOf(d) > 0 ? ' ⏳ 입금 대기 ' + pendingOf(d) + '명을 먼저 확인해 주세요.' : '') + '</p>' : '');
     } else if (g.status === "running") {
       html += '<button class="btn" id="reviveBtn"' + (d.stats.eliminated ? '' : ' disabled') + '>🔄 패자부활전 (탈락자 중 랜덤 1명)</button>';
       if (S.reviveMsg && S.reviveMsg.text) {
@@ -1464,6 +1571,19 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (b) {
       b.addEventListener("click", function () {
         copyText(b.getAttribute("data-copy"), b.getAttribute("data-copy-label"));
+      });
+    });
+    var psv = document.getElementById("paySave");
+    if (psv) psv.addEventListener("click", doSavePayment);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-approve]"), function (b) {
+      b.addEventListener("click", function () {
+        doApprovePayment(b.getAttribute("data-approve"), b.getAttribute("data-user"), b.getAttribute("data-approve-to") || "approved");
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-payfilter]"), function (b) {
+      b.addEventListener("click", function () {
+        S.payFilter = b.getAttribute("data-payfilter") || "all";
+        render();
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-del]"), function (b) {
@@ -1720,6 +1840,76 @@
     }).catch(function () {
       S.busy = false;
       S.prizeMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
+  /* ---------- 💰 참가비 · 입금 계좌 저장 (2026-12-04a) ---------- */
+  function doSavePayment() {
+    if (S.busy) return;
+    var feeEl = document.getElementById("feeInput");
+    var bankEl = document.getElementById("bankInput");
+    var accEl = document.getElementById("accInput");
+    var holderEl = document.getElementById("holderInput");
+    var noteEl = document.getElementById("noteInput");
+    var fee = String((feeEl ? feeEl.value : S.feeDraft) || "").replace(/\s+/g, " ").trim();
+    var bank = String((bankEl ? bankEl.value : S.bankDraft) || "").replace(/\s+/g, " ").trim();
+    var acc = String((accEl ? accEl.value : S.accDraft) || "").replace(/\s+/g, "").trim();
+    var holder = String((holderEl ? holderEl.value : S.holderDraft) || "").replace(/\s+/g, " ").trim();
+    var note = String((noteEl ? noteEl.value : S.noteDraft) || "").trim();
+    S.payMsg = { type: "", text: "" };
+    if (!fee) { S.payMsg = { type: "err", text: "참가비를 입력해 주세요." }; render(); return; }
+    if (fee.length > 20) { S.payMsg = { type: "err", text: "참가비는 20자까지 입력할 수 있습니다." }; render(); return; }
+    if (acc && !/^[0-9-]{6,25}$/.test(acc)) {
+      S.payMsg = { type: "err", text: "계좌번호는 숫자와 - 만으로 6~25자로 입력해 주세요." }; render(); return;
+    }
+    if (note.length > 300) { S.payMsg = { type: "err", text: "입금 안내는 300자까지 입력할 수 있습니다." }; render(); return; }
+    S.busy = true;
+    var btn = document.getElementById("paySave");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
+    api("update-payment", {
+      entry_fee_text: fee, payment_bank: bank, payment_account: acc,
+      payment_holder: holder, payment_note: note
+    }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.feeDirty = false; S.bankDirty = false; S.accDirty = false; S.holderDirty = false; S.noteDirty = false;
+        S.feeDraft = j.entry_fee_text || fee; S.bankDraft = j.payment_bank || ""; S.accDraft = j.payment_account || "";
+        S.holderDraft = j.payment_holder || ""; S.noteDraft = j.payment_note || "";
+        S.payMsg = { type: "ok", text: "참가비 " + (j.entry_fee_text || fee) + " · " + (j.payment_account ? (j.payment_bank ? j.payment_bank + " " : "") + j.payment_account : "계좌 미등록") + " 로 저장했습니다. 참가자 화면에 바로 반영됩니다." };
+        S.actionError = ""; S.actionOk = "";
+        showToast("💰 참가비 · 입금 계좌를 저장했습니다");
+      } else {
+        S.payMsg = { type: "err", text: (j && j.message) || "참가비 · 입금 계좌를 저장하지 못했습니다." };
+      }
+      return load();
+    }).catch(function () {
+      S.busy = false;
+      S.payMsg = { type: "err", text: "네트워크 오류가 발생했습니다." };
+      render();
+    });
+  }
+
+  /* ---------- ✅ 입금 확인(참가 승인) / 되돌리기 (2026-12-04a) ---------- */
+  function doApprovePayment(id, name, to) {
+    if (S.busy) return;
+    var approve = to !== "pending";
+    S.busy = true;
+    S.actionError = ""; S.actionOk = "";
+    api("approve-payment", { participant_id: id, approve: approve }).then(function (j) {
+      S.busy = false;
+      if (j && j.ok) {
+        S.actionOk = approve
+          ? "@" + (name || "") + " 님의 입금을 확인했습니다. 이제 참가자로 집계됩니다."
+          : "@" + (name || "") + " 님의 입금 확인을 되돌렸습니다(입금 대기).";
+        showToast(approve ? "✅ @" + (name || "") + " 입금 확인" : "⏳ @" + (name || "") + " 입금 대기로 되돌림");
+      } else {
+        S.actionError = (j && j.message) || "입금 상태를 바꾸지 못했습니다.";
+      }
+      load();
+    }).catch(function () {
+      S.busy = false;
+      S.actionError = "네트워크 오류가 발생했습니다.";
       render();
     });
   }
@@ -2011,6 +2201,42 @@
       if (isSplitInput(e.target)) setTimeout(function () { S.splitNoteFocus = isSplitInput(document.activeElement); }, 0);
       if (e.target && e.target.id === "maxInput") setTimeout(function () { S.limitFocus = document.activeElement === document.getElementById("maxInput"); }, 0);
       if (e.target && e.target.id === "schedInput") setTimeout(function () { S.schedFocus = document.activeElement === document.getElementById("schedInput"); }, 0);
+    });
+  })();
+
+  // 💰 참가비·입금 계좌 입력도 폴링 중 draft 보존(문서 단위 1회 위임)
+  (function bindPayDelegation() {
+    var appEl = document.getElementById("app");
+    appEl.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t) return;
+      if (t.id === "feeInput") { S.feeDraft = t.value; S.feeDirty = true; S.payMsg = { type: "", text: "" }; }
+      else if (t.id === "bankInput") { S.bankDraft = t.value; S.bankDirty = true; S.payMsg = { type: "", text: "" }; }
+      else if (t.id === "accInput") { S.accDraft = t.value; S.accDirty = true; S.payMsg = { type: "", text: "" }; }
+      else if (t.id === "holderInput") { S.holderDraft = t.value; S.holderDirty = true; S.payMsg = { type: "", text: "" }; }
+      else if (t.id === "noteInput") {
+        S.noteDraft = t.value; S.noteDirty = true; S.payMsg = { type: "", text: "" };
+        var c = document.getElementById("noteCount");
+        if (c) c.textContent = String(t.value).length + " / 300";
+      }
+    });
+    appEl.addEventListener("focusin", function (e) {
+      var t = e.target; if (!t) return;
+      if (t.id === "feeInput") S.feeFocus = true;
+      if (t.id === "bankInput") S.bankFocus = true;
+      if (t.id === "accInput") S.accFocus = true;
+      if (t.id === "holderInput") S.holderFocus = true;
+      if (t.id === "noteInput") S.noteFocus = true;
+    });
+    appEl.addEventListener("focusout", function (e) {
+      var t = e.target; if (!t) return;
+      setTimeout(function () {
+        if (t.id === "feeInput") S.feeFocus = document.activeElement === document.getElementById("feeInput");
+        if (t.id === "bankInput") S.bankFocus = document.activeElement === document.getElementById("bankInput");
+        if (t.id === "accInput") S.accFocus = document.activeElement === document.getElementById("accInput");
+        if (t.id === "holderInput") S.holderFocus = document.activeElement === document.getElementById("holderInput");
+        if (t.id === "noteInput") S.noteFocus = document.activeElement === document.getElementById("noteInput");
+      }, 0);
     });
   })();
 
