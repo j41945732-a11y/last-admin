@@ -408,7 +408,7 @@
   "use strict";
   var API = "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/admin-api";
   // 배포본 식별 — 화면 아래에 표시하고, version.json 과 다르면 새로고침 안내를 띄운다.
-  var BUILD = "2026-12-04a";
+  var BUILD = "2026-12-04b";
   var K = "lastone.admin.v1";
 
   var S = {
@@ -1496,6 +1496,7 @@
     var d = S.data;
     var html = '<div class="row between" style="margin-bottom:12px"><div class="note">관리자 세션 · 자동 새로고침 15초</div><button class="btn ghost mini" id="logout">로그아웃</button></div>';
     html += heroCard(d);
+    html += payCard(d);
     html += acc("sched", "🗓️ 게임 시작 예정 일시", schedSummary(d), schedCard(d));
     html += acc("notice", "📣 한 줄 공지", noticeValue(d) || "공지 없음", noticeCard(d));
     html += acc("prize", "💰 상금 & 1·2등 분배", prizeSummary(d), prizeCard(d));
